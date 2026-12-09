@@ -1,0 +1,1382 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>八音盒乐谱 maker · 韵升30音纸带谱</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Segoe UI', 'PingFang SC', Roboto, sans-serif; background: #1e1e2f; color: #eee; padding: 24px; }
+        .app { max-width: 1500px; margin: 0 auto; }
+        h1 { font-weight: 400; letter-spacing: 2px; margin-bottom: 6px; color: #f5d76e; }
+        .sub { color: #aaa; font-size: 14px; margin-bottom: 24px; }
+        .sub kbd { background: #333; padding: 1px 8px; border-radius: 4px; color: #f5d76e; }
+
+        .panel { background: #2a2a3c; border-radius: 12px; padding: 18px 24px; margin-bottom: 24px; }
+        .row { display: flex; flex-wrap: wrap; gap: 24px 40px; align-items: flex-end; }
+        .field { display: flex; flex-direction: column; gap: 6px; }
+        .field label { font-size: 12px; color: #aaa; letter-spacing: 1px; }
+        .field select, .field input { background: #1e1e2f; border: 1px solid #444; color: #eee; padding: 8px 12px; border-radius: 6px; font-size: 15px; min-width: 100px; outline: none; }
+        .field select:focus, .field input:focus { border-color: #f5d76e; }
+        .btn { background: #f5d76e; color: #1e1e2f; border: none; padding: 10px 28px; border-radius: 8px; font-size: 15px; font-weight: 700; cursor: pointer; transition: 0.2s; letter-spacing: 1px; }
+        .btn:hover { background: #ffe28a; transform: translateY(-1px); }
+        .btn:active { transform: scale(0.97); }
+        .btn:disabled { background: #555; color: #888; cursor: not-allowed; transform: none; }
+        .btn-outline { background: transparent; border: 1px solid #f5d76e; color: #f5d76e; }
+        .btn-outline:hover { background: #f5d76e; color: #1e1e2f; }
+        .btn-sm { padding: 6px 16px; font-size: 13px; }
+
+        #startScreen { display: block; }
+        #editorScreen { display: none; }
+
+        .start-card { background: #2a2a3c; border-radius: 16px; padding: 32px 36px; max-width: 800px; margin: 0 auto; }
+        .start-card h2 { font-weight: 400; color: #f5d76e; margin-bottom: 12px; font-size: 20px; }
+        .start-card p { color: #bbb; line-height: 1.7; font-size: 14px; margin-bottom: 10px; }
+        .start-card .highlight { color: #f5d76e; font-weight: 600; }
+        .start-card .example { background: #1e1e2f; border-radius: 8px; padding: 12px 16px; font-family: 'Courier New', monospace; font-size: 13px; color: #ddd; margin: 8px 0 16px; line-height: 1.8; }
+        .start-actions { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; margin-top: 24px; padding-top: 24px; border-top: 1px solid #444; }
+
+        .editor-wrap { background: #2a2a3c; border-radius: 12px; padding: 18px 0 18px 18px; margin-bottom: 24px; overflow-x: auto; position: relative; }
+        .editor-scroll { overflow-x: auto; padding-bottom: 8px; }
+        .editor { position: relative; min-width: max-content; user-select: none; }
+        .pitch-labels { display: flex; flex-direction: column; position: sticky; left: 0; z-index: 6; background: #2a2a3c; width: 58px; flex-shrink: 0; border-right: 1px solid #444; padding-top: 28px; }
+        .pitch-label { height: 28px; line-height: 28px; font-size: 11px; color: #aaa; text-align: right; padding-right: 10px; font-family: 'Courier New', monospace; border-bottom: 1px solid #333; }
+        .pitch-label.sharp { color: #7a7a9a; }
+        .editor-inner { display: flex; position: relative; }
+        .grid-area { position: relative; flex-shrink: 0; }
+
+        .time-ruler { display: flex; height: 26px; border-bottom: 1px solid #444; margin-bottom: 2px; }
+        .ruler-measure { display: flex; flex-shrink: 0; }
+        .ruler-beat { width: 48px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #777; border-right: 1px solid #333; box-sizing: border-box; }
+        .ruler-beat:first-child { border-left: 2px solid #888; }
+
+        .rows-container { position: relative; }
+        .pitch-row { display: flex; height: 28px; position: relative; }
+        .cell { width: 24px; height: 28px; flex-shrink: 0; border-right: 1px solid #3a3a4e; border-bottom: 1px solid #333; position: relative; cursor: pointer; transition: background 0.1s; }
+        .cell:hover { background: rgba(245, 215, 110, 0.08); }
+        .cell.measure-start { border-left: 2px solid #888; }
+        .cell.beat-start { border-left: 1px solid #555; }
+        .cell.filled { background: rgba(245, 215, 110, 0.18); }
+        .cell.filled .note-dot { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 8px; height: 8px; border-radius: 50%; background: #f5d76e; box-shadow: 0 0 6px rgba(245, 215, 110, 0.6); pointer-events: none; }
+        .cell.extension { background: rgba(245, 215, 110, 0.08); cursor: pointer; }
+        .cell.extension::after { content: ''; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 100%; height: 2px; background: rgba(245, 215, 110, 0.45); }
+        .cell.active { outline: 2px solid #f5d76e; outline-offset: -2px; z-index: 3; }
+        .status { margin-left: auto; font-size: 13px; color: #aaa; align-self: center; padding-left: 20px; }
+        .status strong { color: #f5d76e; }
+        .status.error { color: #f87171; }
+
+        #jianpuPanel { background: #2a2a3c; border-radius: 12px; padding: 18px 24px; margin-bottom: 24px; display: none; overflow-x: auto; }
+        .jp-measure-row { display: flex; align-items: flex-start; flex-wrap: nowrap; margin-bottom: 10px; min-height: 70px; }
+        .jp-measure-label { font-size: 11px; color: #777; width: 40px; flex-shrink: 0; text-align: right; padding-right: 8px; padding-top: 18px; font-family: 'Courier New', monospace; }
+        .jp-measure-content { display: flex; align-items: flex-start; flex-shrink: 0; }
+        .jp-slot { display: flex; flex-direction: column; align-items: center; margin-right: 2px; position: relative; min-width: 54px; }
+        .jp-duration-btn { font-size: 10px; padding: 2px 6px; border-radius: 4px; background: #3a3a4e; color: #aaa; cursor: pointer; margin-bottom: 4px; user-select: none; transition: 0.1s; white-space: nowrap; border: 1px solid transparent; }
+        .jp-duration-btn:hover { background: #4a4a5e; color: #f5d76e; }
+        .jp-duration-btn.active { border-color: #f5d76e; color: #f5d76e; }
+        .jp-duration-btn.extension-btn { opacity: 0.4; cursor: default; pointer-events: none; }
+        .jp-input-wrap { display: flex; gap: 2px; align-items: center; min-height: 34px; }
+        .jp-input { width: 44px; height: 32px; background: #1e1e2f; border: 1px solid #555; border-radius: 6px; color: #f5d76e; font-size: 15px; text-align: center; font-family: 'Courier New', monospace; outline: none; transition: 0.1s; padding: 0 2px; }
+        .jp-input:focus { border-color: #f5d76e; background: #25253a; }
+        .jp-input::placeholder { color: #555; font-size: 12px; }
+        .jp-input.small { width: 24px; font-size: 13px; }
+        .jp-extension { width: 44px; height: 32px; display: flex; align-items: center; justify-content: center; color: #666; font-size: 14px; border: 1px dashed #444; border-radius: 6px; background: #222233; user-select: none; font-family: 'Courier New', monospace; }
+        .jp-barline { width: 3px; height: 50px; background: #888; margin: 0 8px; align-self: center; flex-shrink: 0; }
+        .jp-hint { font-size: 12px; color: #888; margin-top: 12px; line-height: 1.8; }
+        .jp-hint code { background: #1e1e2f; padding: 1px 6px; border-radius: 4px; color: #f5d76e; }
+
+        .preview-section { background: #2a2a3c; border-radius: 12px; padding: 20px; }
+        .preview-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 10px; }
+        .preview-header h2 { font-weight: 400; font-size: 17px; color: #f5d76e; letter-spacing: 1px; }
+        .preview-actions { display: flex; gap: 10px; align-items: center; }
+        .preview-meta { font-size: 12px; color: #888; }
+        .tape-scroll { overflow-x: auto; background: #f5f0e6; border-radius: 8px; padding: 12px 0; border: 1px solid #555; }
+        .tape-canvas-wrap { position: relative; display: inline-block; min-width: 100%; }
+        canvas { display: block; image-rendering: crisp-edges; }
+        .empty-hint { text-align: center; color: #666; padding: 40px 0; font-size: 14px; }
+        .toast { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); background: #f5d76e; color: #1e1e2f; padding: 10px 24px; border-radius: 8px; font-weight: 600; font-size: 14px; z-index: 200; opacity: 0; transition: opacity 0.3s; pointer-events: none; max-width: 90vw; text-align: center; }
+        .toast.show { opacity: 1; }
+        .toast.error { background: #f87171; color: #fff; }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <div id="startScreen">
+            <h1>🎵 八音盒乐谱 maker</h1>
+            <p class="sub">韵升 30 音机芯 · 支持钢琴窗 / 简谱两种输入</p>
+
+            <div class="start-card">
+                <h2>开始前，请了解输入规则</h2>
+                <p>本工具默认适配 <strong>韵升 30 音机芯（F3-A6）</strong>，你可以在下方自定义音域。</p>
+
+                <p style="margin-top:16px;"><span class="highlight">▸ 钢琴窗模式</span></p>
+                <p>在网格中点击格子来放置音符。每次点击会按 <strong>全音符(4拍) → 二分音符(2拍) → 四分音符(1拍) → 八分音符(½拍) → 空</strong> 循环切换。已经填了音高的格子不会被误触改变时值，需要先清空再重新设置。</p>
+
+                <p style="margin-top:16px;"><span class="highlight">▸ 简谱输入模式</span></p>
+                <p>预先按拍号划分好小节，每个四分音符位置有一个横线空位。点击空位上方的时值按钮可以切换 <strong>全(4拍) → 二分(2拍) → 四分(1拍) → 八分(½拍) → 空</strong>。如果当前剩余拍数放不下大时值，会自动跳过并尝试更小的时值。空位内可以直接输入简谱：</p>
+                <div class="example">
+                    1 2 3 4 5 6 7<br>
+                    #1 升1 &nbsp;|&nbsp; b7 降7<br>
+                    .1 低一个八度 &nbsp;|&nbsp; ..1 低两个八度<br>
+                    1. 高一个八度 &nbsp;|&nbsp; 1.. 高两个八度<br>
+                    0 休止符
+                </div>
+                <p>以 <strong>4</strong> 为中央组。韵升 30 音机芯的最低音是 <strong>F3</strong>，最高音是 <strong>A6</strong>。超出音域的音符在生成纸带时会被自动跳过。</p>
+                <p style="color:#f87171;">⚠ 八音盒同一音高至少间隔一拍才能再次发声，间隔不足会被吞音。工具会在生成纸带时自动校验并提示。</p>
+                <p style="color:#7dd3fc;">💡 不需要填满所有空位，只要至少有一个有效音符即可生成纸带，未填写的槽位视为休止。</p>
+
+                <div class="start-actions">
+                    <div class="field">
+                        <label>拍号</label>
+                        <select id="startTimeSig">
+                            <option value="4/4" selected>4/4</option>
+                            <option value="3/4">3/4</option>
+                            <option value="2/4">2/4</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>BPM</label>
+                        <input type="number" id="startBpm" value="80" min="40" max="200">
+                    </div>
+                    <div class="field">
+                        <label>总小节数（1-120）</label>
+                        <input type="number" id="startMeasures" value="8" min="1" max="120">
+                    </div>
+                    <div class="field">
+                        <label>输入模式</label>
+                        <select id="startMode">
+                            <option value="piano" selected>钢琴窗（网格点击）</option>
+                            <option value="jianpu">简谱输入（横线空位）</option>
+                        </select>
+                    </div>
+                    <button class="btn" id="enterBtn">进入编辑</button>
+                </div>
+
+                <div style="margin-top: 16px;">
+                    <div class="field" style="flex:1;">
+                        <label>八音盒音域（逗号分隔，从低到高，默认韵升 F3-A6）</label>
+                        <input type="text" id="startPitchRange" value="F3,G3,C4,D4,E4,F4,G4,A4,A#4,B4,C5,C#5,D5,D#5,E5,F5,F#5,G5,G#5,A5,A#5,B5,C6,C#6,D6,D#6,E6,F6,G6,A6" style="width:100%; font-size:12px; font-family:monospace;">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="editorScreen">
+            <h1 style="font-size:1.5rem;">🎵 八音盒乐谱 maker</h1>
+            <p class="sub" id="modeHint"></p>
+
+            <div class="editor-wrap" id="pianoEditorWrap">
+                <div class="editor-scroll">
+                    <div class="editor" id="editor">
+                        <div class="editor-inner">
+                            <div class="pitch-labels" id="pitchLabels"></div>
+                            <div class="grid-area" id="gridArea">
+                                <div class="time-ruler" id="timeRuler"></div>
+                                <div class="rows-container" id="rowsContainer"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="empty-hint" id="emptyHint">点击格子放置音符</div>
+            </div>
+
+            <div id="jianpuPanel">
+                <div id="jianpuGrid"></div>
+                <div class="jp-hint">
+                    空格位内输入简谱 · <code>#</code> 升号 · <code>b</code> 降号 · 左边点降八度 · 右边点升八度 · <code>0</code> 休止 · 以 4 为中央组
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="row">
+                    <button class="btn btn-outline btn-sm" id="backBtn">← 返回设置</button>
+                    <button class="btn btn-outline btn-sm" id="undoBtn" disabled>↶ 撤销</button>
+                    <button class="btn btn-outline btn-sm" id="redoBtn" disabled>↷ 重做</button>
+                    <button class="btn btn-outline btn-sm" id="clearNotesBtn">清空当前音符</button>
+                    <button class="btn btn-outline btn-sm" id="clearTapeBtn">清空纸带</button>
+                    <button class="btn" id="generateBtn">🎼 生成30音纸带谱</button>
+                    <span class="status" id="statusText">就绪</span>
+                </div>
+            </div>
+
+            <div class="preview-section">
+                <div class="preview-header">
+                    <h2>📜 30音纸带谱</h2>
+                    <div class="preview-actions">
+                        <span class="preview-meta" id="previewMeta"></span>
+                        <button class="btn btn-sm" id="downloadBtn" disabled>⬇ 下载 JPG</button>
+                    </div>
+                </div>
+                <div class="tape-scroll">
+                    <div class="tape-canvas-wrap" id="tapeWrap">
+                        <div class="empty-hint" id="tapeEmptyHint">编辑音符后，点击「生成30音纸带谱」</div>
+                        <canvas id="tapeCanvas" style="display:none;"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="toast" id="toast"></div>
+    </div>
+
+    <script>
+        (function() {
+            const DEFAULT_PITCH_RANGE = 'F3,G3,C4,D4,E4,F4,G4,A4,A#4,B4,C5,C#5,D5,D#5,E5,F5,F#5,G5,G#5,A5,A#5,B5,C6,C#6,D6,D#6,E6,F6,G6,A6';
+
+            let pitchList = [];
+
+            function isValidPitchName(name) {
+                return /^[A-G]#?\d$/.test(name);
+            }
+
+            function getSimpleFromName(name) {
+                const letter = name[0];
+                const accidental = name[1] === '#' ? '#' : '';
+                const octave = parseInt(name[accidental ? 2 : 1]);
+                let digit = '';
+                switch (letter) {
+                    case 'C': digit = '1'; break;
+                    case 'D': digit = '2'; break;
+                    case 'E': digit = '3'; break;
+                    case 'F': digit = '4'; break;
+                    case 'G': digit = '5'; break;
+                    case 'A': digit = '6'; break;
+                    case 'B': digit = '7'; break;
+                }
+                let simple = accidental + digit;
+                const diff = octave - 4;
+                if (diff > 0) {
+                    simple += '̇'.repeat(diff);
+                } else if (diff < 0) {
+                    simple += '̣'.repeat(-diff);
+                }
+                return simple;
+            }
+
+            function parsePitchRange(str) {
+                if (!str || !str.trim()) {
+                    str = DEFAULT_PITCH_RANGE;
+                }
+                const names = str.split(',').map(s => s.trim()).filter(s => s.length > 0);
+                const validNames = [];
+                const seen = new Set();
+                for (const name of names) {
+                    if (isValidPitchName(name) && !seen.has(name)) {
+                        seen.add(name);
+                        validNames.push(name);
+                    }
+                }
+                if (validNames.length === 0) {
+                    return parsePitchRange(DEFAULT_PITCH_RANGE);
+                }
+                const highToLow = validNames.slice().reverse();
+                return highToLow.map(name => {
+                    return {
+                        name: name,
+                        label: name,
+                        simple: getSimpleFromName(name),
+                        sharp: name.includes('#')
+                    };
+                });
+            }
+
+            const state = {
+                timeSig: '4/4',
+                bpm: 80,
+                totalMeasures: 8,
+                beatsPerMeasure: 4,
+                halfBeatsPerMeasure: 8,
+                totalHalfBeats: 64,
+                mode: 'piano',
+                data: [],
+                activePitch: null,
+                activeHalfBeat: null,
+                activeDuration: 0,
+            };
+
+            let selectedCell = null;
+            let tapeReady = false;
+            let tapeGenerated = false;
+            let jianpuData = [];
+            let undoStack = [];
+            let redoStack = [];
+
+            const startScreen = document.getElementById('startScreen');
+            const editorScreen = document.getElementById('editorScreen');
+            const modeHint = document.getElementById('modeHint');
+            const pianoEditorWrap = document.getElementById('pianoEditorWrap');
+            const jianpuPanel = document.getElementById('jianpuPanel');
+            const jianpuGrid = document.getElementById('jianpuGrid');
+            const pitchLabelsEl = document.getElementById('pitchLabels');
+            const timeRulerEl = document.getElementById('timeRuler');
+            const rowsContainer = document.getElementById('rowsContainer');
+            const statusText = document.getElementById('statusText');
+            const emptyHint = document.getElementById('emptyHint');
+            const tapeCanvas = document.getElementById('tapeCanvas');
+            const tapeEmptyHint = document.getElementById('tapeEmptyHint');
+            const previewMeta = document.getElementById('previewMeta');
+            const generateBtn = document.getElementById('generateBtn');
+            const downloadBtn = document.getElementById('downloadBtn');
+            const toastEl = document.getElementById('toast');
+            const undoBtn = document.getElementById('undoBtn');
+            const redoBtn = document.getElementById('redoBtn');
+
+            document.getElementById('enterBtn').addEventListener('click', function() {
+                const ts = document.getElementById('startTimeSig').value;
+                const bpm = parseInt(document.getElementById('startBpm').value) || 80;
+                const measures = parseInt(document.getElementById('startMeasures').value) || 8;
+                const mode = document.getElementById('startMode').value;
+                const pitchRangeStr = document.getElementById('startPitchRange').value;
+
+                if (measures < 1 || measures > 120) {
+                    alert('总小节数请在 1~120 之间');
+                    return;
+                }
+
+                pitchList = parsePitchRange(pitchRangeStr);
+                if (pitchList.length === 0) {
+                    alert('音域解析失败，请检查输入格式');
+                    return;
+                }
+
+                state.timeSig = ts;
+                state.bpm = bpm;
+                state.totalMeasures = measures;
+                state.mode = mode;
+
+                const tsParts = ts.split('/');
+                state.beatsPerMeasure = parseInt(tsParts[0]);
+                state.halfBeatsPerMeasure = state.beatsPerMeasure * 2;
+                state.totalHalfBeats = state.halfBeatsPerMeasure * state.totalMeasures;
+
+                state.data = pitchList.map(() => new Array(state.totalHalfBeats).fill(0));
+                state.activePitch = null;
+                state.activeHalfBeat = null;
+                state.activeDuration = 0;
+                tapeReady = false;
+                tapeGenerated = false;
+                undoStack = [];
+                redoStack = [];
+                updateUndoRedoButtons();
+
+                startScreen.style.display = 'none';
+                editorScreen.style.display = 'block';
+
+                if (mode === 'piano') {
+                    pianoEditorWrap.style.display = 'block';
+                    jianpuPanel.style.display = 'none';
+                    modeHint.textContent = '钢琴窗模式 · 点击格子放置音符 · 全 → 二分 → 四分 → 八分 → 空';
+                    buildPianoEditor();
+                } else {
+                    pianoEditorWrap.style.display = 'none';
+                    jianpuPanel.style.display = 'block';
+                    modeHint.textContent = '简谱输入模式 · 点击时值按钮切换全/二分/四分/八分 · 在横线空位中输入简谱';
+                    buildJianpuEditor();
+                }
+
+                generateBtn.disabled = false;
+                downloadBtn.disabled = true;
+                tapeCanvas.style.display = 'none';
+                tapeEmptyHint.style.display = 'block';
+                tapeEmptyHint.textContent = '编辑音符后，点击「生成30音纸带谱」';
+                previewMeta.textContent = '';
+                updateStatus('就绪');
+            });
+
+            document.getElementById('backBtn').addEventListener('click', function() {
+                editorScreen.style.display = 'none';
+                startScreen.style.display = 'block';
+            });
+
+            function pushHistory() {
+                undoStack.push({
+                    data: JSON.parse(JSON.stringify(state.data)),
+                    jianpuData: JSON.parse(JSON.stringify(jianpuData))
+                });
+                if (undoStack.length > 60) undoStack.shift();
+                redoStack = [];
+                updateUndoRedoButtons();
+            }
+
+            function undo() {
+                if (undoStack.length === 0) return;
+                redoStack.push({
+                    data: JSON.parse(JSON.stringify(state.data)),
+                    jianpuData: JSON.parse(JSON.stringify(jianpuData))
+                });
+                const prev = undoStack.pop();
+                state.data = prev.data;
+                jianpuData = prev.jianpuData;
+                renderAll();
+                updateUndoRedoButtons();
+                updateStatus('已撤销');
+            }
+
+            function redo() {
+                if (redoStack.length === 0) return;
+                undoStack.push({
+                    data: JSON.parse(JSON.stringify(state.data)),
+                    jianpuData: JSON.parse(JSON.stringify(jianpuData))
+                });
+                const next = redoStack.pop();
+                state.data = next.data;
+                jianpuData = next.jianpuData;
+                renderAll();
+                updateUndoRedoButtons();
+                updateStatus('已重做');
+            }
+
+            function updateUndoRedoButtons() {
+                undoBtn.disabled = undoStack.length === 0;
+                redoBtn.disabled = redoStack.length === 0;
+            }
+
+            function renderAll() {
+                if (state.mode === 'piano') {
+                    if (rowsContainer.children.length !== pitchList.length) {
+                        buildPianoEditor();
+                    } else {
+                        for (let i = 0; i < pitchList.length; i++) {
+                            renderRow(i);
+                        }
+                    }
+                } else {
+                    recalcOccupancy();
+                    rebuildJianpuGrid();
+                }
+                if (selectedCell) {
+                    selectedCell.classList.remove('active');
+                    selectedCell = null;
+                }
+                state.activePitch = null;
+                state.activeHalfBeat = null;
+                state.activeDuration = 0;
+                resetTapeUI();
+                generateBtn.disabled = false;
+            }
+
+            function buildPianoEditor() {
+                pitchLabelsEl.innerHTML = '';
+                timeRulerEl.innerHTML = '';
+                rowsContainer.innerHTML = '';
+
+                pitchList.forEach((p, idx) => {
+                    const div = document.createElement('div');
+                    div.className = 'pitch-label' + (p.sharp ? ' sharp' : '');
+                    div.textContent = p.label;
+                    div.style.height = '28px';
+                    pitchLabelsEl.appendChild(div);
+                });
+
+                for (let m = 0; m < state.totalMeasures; m++) {
+                    const measureDiv = document.createElement('div');
+                    measureDiv.className = 'ruler-measure';
+                    for (let b = 0; b < state.beatsPerMeasure; b++) {
+                        const beatDiv = document.createElement('div');
+                        beatDiv.className = 'ruler-beat';
+                        beatDiv.textContent = `${m + 1}-${b + 1}`;
+                        measureDiv.appendChild(beatDiv);
+                    }
+                    timeRulerEl.appendChild(measureDiv);
+                }
+
+                pitchList.forEach((p, pitchIdx) => {
+                    const rowDiv = document.createElement('div');
+                    rowDiv.className = 'pitch-row';
+                    rowDiv.dataset.pitch = pitchIdx;
+
+                    for (let hb = 0; hb < state.totalHalfBeats; hb++) {
+                        const cell = document.createElement('div');
+                        cell.className = 'cell';
+                        cell.dataset.pitch = pitchIdx;
+                        cell.dataset.hb = hb;
+
+                        if (hb % state.halfBeatsPerMeasure === 0) {
+                            cell.classList.add('measure-start');
+                        } else if (hb % 2 === 0) {
+                            cell.classList.add('beat-start');
+                        }
+
+                        cell.addEventListener('click', onCellClick);
+                        rowDiv.appendChild(cell);
+                    }
+                    rowsContainer.appendChild(rowDiv);
+                });
+
+                emptyHint.style.display = 'none';
+                selectedCell = null;
+            }
+
+            function onCellClick(e) {
+                const cell = e.currentTarget;
+                const pitchIdx = parseInt(cell.dataset.pitch);
+                let hb = parseInt(cell.dataset.hb);
+
+                const val = state.data[pitchIdx][hb];
+                if (val === -1) {
+                    while (hb > 0 && state.data[pitchIdx][hb] === -1) hb--;
+                }
+
+                const currentVal = state.data[pitchIdx][hb];
+
+                if (selectedCell) selectedCell.classList.remove('active');
+                const startCell = getCellElement(pitchIdx, hb);
+                if (startCell) {
+                    startCell.classList.add('active');
+                    selectedCell = startCell;
+                }
+
+                let newVal;
+                if (currentVal === 0) newVal = 8;
+                else if (currentVal === 8) newVal = 4;
+                else if (currentVal === 4) newVal = 2;
+                else if (currentVal === 2) newVal = 1;
+                else newVal = 0;
+
+                const maxSpace = state.totalHalfBeats - hb;
+                if (newVal > 0 && newVal > maxSpace) {
+                    showToast(`剩余空间不足，无法放置 ${newVal / 2} 拍音符`, true);
+                    return;
+                }
+
+                pushHistory();
+                clearNoteAt(pitchIdx, hb);
+                if (newVal > 0) {
+                    state.data[pitchIdx][hb] = newVal;
+                    for (let i = 1; i < newVal; i++) {
+                        state.data[pitchIdx][hb + i] = -1;
+                    }
+                }
+
+                renderRow(pitchIdx);
+                resetTapeUI();
+                generateBtn.disabled = false;
+
+                state.activePitch = pitchIdx;
+                state.activeHalfBeat = hb;
+                state.activeDuration = newVal;
+
+                const pitchName = pitchList[pitchIdx].name;
+                const measureIdx = Math.floor(hb / state.halfBeatsPerMeasure) + 1;
+                const beatInMeasure = (hb % state.halfBeatsPerMeasure) / 2 + 1;
+                const durText = newVal === 0 ? '空' : (newVal === 8 ? '全音符' : newVal === 4 ? '二分音符' : newVal === 2 ? '四分音符' : '八分音符');
+                updateStatus(`第 ${measureIdx} 小节 · 第 ${beatInMeasure} 拍 · ${pitchName} → ${durText}`);
+            }
+
+            function clearNoteAt(pitchIdx, startHb) {
+                const val = state.data[pitchIdx][startHb];
+                if (val > 0) {
+                    for (let i = 0; i < val; i++) {
+                        if (startHb + i < state.totalHalfBeats) state.data[pitchIdx][startHb + i] = 0;
+                    }
+                } else if (val === -1) {
+                    let s = startHb;
+                    while (s > 0 && state.data[pitchIdx][s] === -1) s--;
+                    const v = state.data[pitchIdx][s];
+                    if (v > 0) {
+                        for (let i = 0; i < v; i++) {
+                            if (s + i < state.totalHalfBeats) state.data[pitchIdx][s + i] = 0;
+                        }
+                    }
+                }
+            }
+
+            function getCellElement(pitchIdx, hb) {
+                const row = rowsContainer.children[pitchIdx];
+                return row ? row.children[hb] : null;
+            }
+
+            function renderRow(pitchIdx) {
+                const row = rowsContainer.children[pitchIdx];
+                if (!row) return;
+                const rowData = state.data[pitchIdx];
+
+                for (let hb = 0; hb < state.totalHalfBeats; hb++) {
+                    const cell = row.children[hb];
+                    cell.classList.remove('filled', 'extension');
+                    const oldDot = cell.querySelector('.note-dot');
+                    if (oldDot) oldDot.remove();
+
+                    const val = rowData[hb];
+                    if (val > 0) {
+                        cell.classList.add('filled');
+                        const dot = document.createElement('span');
+                        dot.className = 'note-dot';
+                        cell.appendChild(dot);
+                    } else if (val === -1) {
+                        cell.classList.add('extension');
+                    }
+                }
+
+                if (state.activePitch === pitchIdx && state.activeHalfBeat !== null) {
+                    const cell = getCellElement(pitchIdx, state.activeHalfBeat);
+                    if (cell) cell.classList.add('active');
+                }
+            }
+
+            function buildJianpuEditor() {
+                jianpuGrid.innerHTML = '';
+                jianpuData = [];
+
+                for (let m = 0; m < state.totalMeasures; m++) {
+                    const measureData = [];
+                    for (let b = 0; b < state.beatsPerMeasure; b++) {
+                        measureData.push({
+                            duration: 0,
+                            pitch: '',
+                            pitch2: '',
+                            isExtension: false,
+                            occupiedBy: null,
+                        });
+                    }
+                    jianpuData.push(measureData);
+                }
+
+                recalcOccupancy();
+                rebuildJianpuGrid();
+            }
+
+            function recalcOccupancy() {
+                for (let m = 0; m < state.totalMeasures; m++) {
+                    for (let b = 0; b < state.beatsPerMeasure; b++) {
+                        jianpuData[m][b].isExtension = false;
+                        jianpuData[m][b].occupiedBy = null;
+                    }
+                }
+                for (let m = 0; m < state.totalMeasures; m++) {
+                    for (let b = 0; b < state.beatsPerMeasure; b++) {
+                        const slot = jianpuData[m][b];
+                        if (slot.duration > 1) {
+                            for (let i = 1; i < slot.duration; i++) {
+                                if (b + i < state.beatsPerMeasure) {
+                                    jianpuData[m][b + i].isExtension = true;
+                                    jianpuData[m][b + i].occupiedBy = { m, b };
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            function rebuildJianpuGrid() {
+                jianpuGrid.innerHTML = '';
+                for (let m = 0; m < state.totalMeasures; m++) {
+                    const rowDiv = document.createElement('div');
+                    rowDiv.className = 'jp-measure-row';
+
+                    const labelDiv = document.createElement('div');
+                    labelDiv.className = 'jp-measure-label';
+                    labelDiv.textContent = `第${m + 1}节`;
+                    rowDiv.appendChild(labelDiv);
+
+                    const contentDiv = document.createElement('div');
+                    contentDiv.className = 'jp-measure-content';
+
+                    for (let b = 0; b < state.beatsPerMeasure; b++) {
+                        const slot = jianpuData[m][b];
+                        const slotDiv = createJpSlot(m, b, slot);
+                        contentDiv.appendChild(slotDiv);
+                    }
+
+                    const barline = document.createElement('div');
+                    barline.className = 'jp-barline';
+                    contentDiv.appendChild(barline);
+
+                    rowDiv.appendChild(contentDiv);
+                    jianpuGrid.appendChild(rowDiv);
+                }
+            }
+
+            function createJpSlot(measureIdx, beatIdx, slot) {
+                const slotDiv = document.createElement('div');
+                slotDiv.className = 'jp-slot';
+                slotDiv.dataset.measure = measureIdx;
+                slotDiv.dataset.beat = beatIdx;
+
+                if (slot.isExtension) {
+                    const durBtn = document.createElement('div');
+                    durBtn.className = 'jp-duration-btn extension-btn';
+                    durBtn.textContent = '—';
+                    slotDiv.appendChild(durBtn);
+
+                    const inputWrap = document.createElement('div');
+                    inputWrap.className = 'jp-input-wrap';
+                    const ext = document.createElement('div');
+                    ext.className = 'jp-extension';
+                    ext.textContent = '—';
+                    inputWrap.appendChild(ext);
+                    slotDiv.appendChild(inputWrap);
+                    return slotDiv;
+                }
+
+                const durBtn = document.createElement('div');
+                durBtn.className = 'jp-duration-btn';
+                durBtn.textContent = getDurationLabel(slot.duration);
+                durBtn.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    cycleDuration(measureIdx, beatIdx);
+                });
+                slotDiv.appendChild(durBtn);
+
+                const inputWrap = document.createElement('div');
+                inputWrap.className = 'jp-input-wrap';
+
+                if (slot.duration === 0) {
+                    const input = document.createElement('input');
+                    input.className = 'jp-input';
+                    input.placeholder = '—';
+                    input.value = slot.pitch;
+                    input.addEventListener('input', function() {
+                        slot.pitch = this.value;
+                    });
+                    input.addEventListener('change', function() {
+                        pushHistory();
+                        resetTapeUI();
+                        generateBtn.disabled = false;
+                    });
+                    inputWrap.appendChild(input);
+                } else if (slot.duration === 1) {
+                    const input1 = document.createElement('input');
+                    input1.className = 'jp-input small';
+                    input1.placeholder = '—';
+                    input1.value = slot.pitch;
+                    input1.addEventListener('input', function() {
+                        slot.pitch = this.value;
+                    });
+                    input1.addEventListener('change', function() {
+                        pushHistory();
+                        resetTapeUI();
+                        generateBtn.disabled = false;
+                    });
+                    inputWrap.appendChild(input1);
+
+                    const input2 = document.createElement('input');
+                    input2.className = 'jp-input small';
+                    input2.placeholder = '—';
+                    input2.value = slot.pitch2;
+                    input2.addEventListener('input', function() {
+                        slot.pitch2 = this.value;
+                    });
+                    input2.addEventListener('change', function() {
+                        pushHistory();
+                        resetTapeUI();
+                        generateBtn.disabled = false;
+                    });
+                    inputWrap.appendChild(input2);
+                } else {
+                    const input = document.createElement('input');
+                    input.className = 'jp-input';
+                    input.placeholder = '—';
+                    input.value = slot.pitch;
+                    input.addEventListener('input', function() {
+                        slot.pitch = this.value;
+                    });
+                    input.addEventListener('change', function() {
+                        pushHistory();
+                        resetTapeUI();
+                        generateBtn.disabled = false;
+                    });
+                    inputWrap.appendChild(input);
+
+                    if (slot.duration === 8) {
+                        for (let i = 0; i < 3; i++) {
+                            const ext = document.createElement('div');
+                            ext.className = 'jp-extension';
+                            ext.textContent = '—';
+                            inputWrap.appendChild(ext);
+                        }
+                    } else if (slot.duration === 4) {
+                        const ext = document.createElement('div');
+                        ext.className = 'jp-extension';
+                        ext.textContent = '—';
+                        inputWrap.appendChild(ext);
+                    }
+                }
+
+                slotDiv.appendChild(inputWrap);
+                return slotDiv;
+            }
+
+            function getDurationLabel(d) {
+                if (d === 8) return '全';
+                if (d === 4) return '2分';
+                if (d === 2) return '4分';
+                if (d === 1) return '8分';
+                return '—';
+            }
+
+            function cycleDuration(measureIdx, beatIdx) {
+                let slot = jianpuData[measureIdx][beatIdx];
+
+                if (slot.isExtension && slot.occupiedBy) {
+                    const prev = slot.occupiedBy;
+                    const prevSlot = jianpuData[prev.m][prev.b];
+                    prevSlot.duration = 0;
+                    prevSlot.pitch = '';
+                    prevSlot.pitch2 = '';
+                    recalcOccupancy();
+                    slot = jianpuData[measureIdx][beatIdx];
+                }
+
+                const remainingBeats = state.beatsPerMeasure - beatIdx;
+                let maxDur;
+                if (remainingBeats >= 4) maxDur = 8;
+                else if (remainingBeats >= 2) maxDur = 4;
+                else if (remainingBeats >= 1) maxDur = 2;
+                else maxDur = 1;
+
+                const currentDur = slot.duration;
+                const durations = [8, 4, 2, 1, 0];
+                let currentIdx = durations.indexOf(currentDur);
+                if (currentIdx === -1) currentIdx = 4;
+
+                let newDur = null;
+                for (let i = 1; i <= durations.length; i++) {
+                    const idx = (currentIdx + i) % durations.length;
+                    const d = durations[idx];
+                    if (d === 0 || d <= maxDur) {
+                        newDur = d;
+                        break;
+                    }
+                }
+                if (newDur === null) newDur = 0;
+
+                pushHistory();
+
+                if (newDur > 1) {
+                    for (let i = 1; i < newDur; i++) {
+                        const nextB = beatIdx + i;
+                        if (nextB < state.beatsPerMeasure) {
+                            const nextSlot = jianpuData[measureIdx][nextB];
+                            if (nextSlot.duration > 0 && !nextSlot.isExtension) {
+                                nextSlot.duration = 0;
+                                nextSlot.pitch = '';
+                                nextSlot.pitch2 = '';
+                            }
+                        }
+                    }
+                }
+
+                if (newDur === 0) {
+                    slot.duration = 0;
+                    slot.pitch = '';
+                    slot.pitch2 = '';
+                } else {
+                    slot.duration = newDur;
+                }
+
+                recalcOccupancy();
+                rebuildJianpuGrid();
+                resetTapeUI();
+                generateBtn.disabled = false;
+                updateStatus(`第${measureIdx + 1}小节 第${beatIdx + 1}拍 时值 → ${getDurationLabel(newDur)}`);
+            }
+
+            const JIANPU_BASE = {
+                '1': 'C4', '2': 'D4', '3': 'E4', '4': 'F4', '5': 'G4', '6': 'A4', '7': 'B4'
+            };
+            const SHARP_MAP = {
+                'C': 'C#', 'D': 'D#', 'F': 'F#', 'G': 'G#', 'A': 'A#'
+            };
+
+            function parseJianpuToken(token) {
+                if (!token || token.trim() === '') return null;
+                token = token.trim();
+                if (token === '0') return { rest: true };
+
+                let leftDots = 0;
+                let rightDots = 0;
+                let accidental = '';
+                let numStr = '';
+
+                let i = 0;
+                while (i < token.length && token[i] === '.') { leftDots++; i++; }
+                if (i < token.length && (token[i] === '#' || token[i] === 'b')) {
+                    accidental = token[i]; i++;
+                }
+                while (i < token.length && token[i] >= '1' && token[i] <= '7') {
+                    numStr += token[i]; i++;
+                }
+                while (i < token.length && token[i] === '.') { rightDots++; i++; }
+
+                if (!numStr) return null;
+
+                const digit = numStr[0];
+                let baseName = JIANPU_BASE[digit];
+                if (!baseName) return null;
+
+                const octaveOffset = rightDots - leftDots;
+                let letter = baseName[0];
+                let octave = parseInt(baseName[1]);
+                octave += octaveOffset;
+
+                if (accidental === '#') {
+                    if (SHARP_MAP[letter]) letter = SHARP_MAP[letter];
+                } else if (accidental === 'b') {
+                    const flatMap = { 'D': 'C#', 'E': 'D#', 'G': 'F#', 'A': 'G#', 'B': 'A#' };
+                    if (flatMap[letter]) letter = flatMap[letter];
+                    else {
+                        if (letter === 'C') { letter = 'B'; octave--; }
+                        else if (letter === 'F') { letter = 'E'; }
+                    }
+                }
+
+                const pitchName = letter + octave;
+                for (let p = 0; p < pitchList.length; p++) {
+                    if (pitchList[p].name === pitchName) {
+                        return { pitchIdx: p, name: pitchName };
+                    }
+                }
+                return null;
+            }
+
+            function collectJianpuNotes() {
+                const notes = [];
+                let globalHb = 0;
+
+                for (let m = 0; m < state.totalMeasures; m++) {
+                    for (let b = 0; b < state.beatsPerMeasure; b++) {
+                        const slot = jianpuData[m][b];
+                        const beatHb = b * 2;
+
+                        if (slot.isExtension) continue;
+
+                        if (slot.duration === 8) {
+                            const parsed = parseJianpuToken(slot.pitch);
+                            if (parsed && !parsed.rest) {
+                                notes.push({ pitchIdx: parsed.pitchIdx, hb: globalHb + beatHb, duration: 8 });
+                            }
+                            b += 3;
+                        } else if (slot.duration === 4) {
+                            const parsed = parseJianpuToken(slot.pitch);
+                            if (parsed && !parsed.rest) {
+                                notes.push({ pitchIdx: parsed.pitchIdx, hb: globalHb + beatHb, duration: 4 });
+                            }
+                            b += 1;
+                        } else if (slot.duration === 2) {
+                            const parsed = parseJianpuToken(slot.pitch);
+                            if (parsed && !parsed.rest) {
+                                notes.push({ pitchIdx: parsed.pitchIdx, hb: globalHb + beatHb, duration: 2 });
+                            }
+                        } else if (slot.duration === 1) {
+                            const parsed1 = parseJianpuToken(slot.pitch);
+                            if (parsed1 && !parsed1.rest) {
+                                notes.push({ pitchIdx: parsed1.pitchIdx, hb: globalHb + beatHb, duration: 1 });
+                            }
+                            const parsed2 = parseJianpuToken(slot.pitch2);
+                            if (parsed2 && !parsed2.rest) {
+                                notes.push({ pitchIdx: parsed2.pitchIdx, hb: globalHb + beatHb + 1, duration: 1 });
+                            }
+                        }
+                    }
+                    globalHb += state.halfBeatsPerMeasure;
+                }
+
+                return notes;
+            }
+
+            function checkAndGenerate(notes) {
+                if (!notes || notes.length === 0) {
+                    showToast('当前没有音符，请先编辑', true);
+                    return false;
+                }
+
+                const byPitch = {};
+                for (const n of notes) {
+                    if (!byPitch[n.pitchIdx]) byPitch[n.pitchIdx] = [];
+                    byPitch[n.pitchIdx].push(n);
+                }
+
+                const errors = [];
+                for (const p in byPitch) {
+                    const arr = byPitch[p].sort((a, b) => a.hb - b.hb);
+                    for (let i = 1; i < arr.length; i++) {
+                        const gap = arr[i].hb - arr[i - 1].hb;
+                        if (gap < 2) {
+                            const pitchName = pitchList[parseInt(p)].label;
+                            const measureIdx = Math.floor(arr[i].hb / state.halfBeatsPerMeasure) + 1;
+                            errors.push(`第 ${measureIdx} 小节 ${pitchName} 同音间隔不足一拍（${gap} 半拍），会被吞音`);
+                        }
+                    }
+                }
+
+                if (errors.length > 0) {
+                    showToast(errors[0] + (errors.length > 1 ? ` 等 ${errors.length} 处` : ''), true);
+                    updateStatus(`❌ ${errors.length} 处同音间隔不足一拍，请调整后再生成`, true);
+                    return false;
+                }
+
+                generateTape(notes);
+                return true;
+            }
+
+            function generateTape(notes) {
+                const topMargin = 34;
+                const bottomMargin = 10;
+                const leftMargin = 40;
+                const rowHeight = 20;
+
+                const totalHalfBeats = state.totalHalfBeats;
+                const totalPitchRows = pitchList.length;
+
+                let halfBeatWidth = 18;
+                const MAX_CSS_WIDTH = 14000;
+                const preferredWidth = leftMargin + totalHalfBeats * halfBeatWidth + 20;
+                if (preferredWidth > MAX_CSS_WIDTH) {
+                    halfBeatWidth = Math.max(7, Math.floor((MAX_CSS_WIDTH - leftMargin - 20) / totalHalfBeats));
+                }
+
+                const holeRadius = Math.max(2.5, Math.min(4, halfBeatWidth * 0.24));
+
+                const cssWidth = leftMargin + totalHalfBeats * halfBeatWidth + 20;
+                const cssHeight = topMargin + totalPitchRows * rowHeight + bottomMargin;
+
+                const MAX_CANVAS_SIDE = 16000;
+                let dpr = window.devicePixelRatio || 1;
+                if (dpr > 2) dpr = 2;
+                const maxDprByWidth = Math.floor(MAX_CANVAS_SIDE / cssWidth);
+                const maxDprByHeight = Math.floor(MAX_CANVAS_SIDE / cssHeight);
+                dpr = Math.min(dpr, maxDprByWidth, maxDprByHeight);
+                if (dpr < 1) dpr = 1;
+
+                tapeCanvas.width = Math.floor(cssWidth * dpr);
+                tapeCanvas.height = Math.floor(cssHeight * dpr);
+                tapeCanvas.style.width = cssWidth + 'px';
+                tapeCanvas.style.height = cssHeight + 'px';
+
+                const ctx = tapeCanvas.getContext('2d');
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+                ctx.fillStyle = '#f5f0e6';
+                ctx.fillRect(0, 0, cssWidth, cssHeight);
+
+                ctx.strokeStyle = '#d0c8b8';
+                ctx.lineWidth = 1;
+                for (let r = 0; r <= totalPitchRows; r++) {
+                    const y = topMargin + r * rowHeight;
+                    ctx.beginPath();
+                    ctx.moveTo(leftMargin, y);
+                    ctx.lineTo(leftMargin + totalHalfBeats * halfBeatWidth, y);
+                    ctx.stroke();
+                }
+
+                for (let hb = 0; hb <= totalHalfBeats; hb++) {
+                    const x = leftMargin + hb * halfBeatWidth;
+                    const isMeasureStart = (hb % state.halfBeatsPerMeasure === 0);
+                    const isBeatStart = (hb % 2 === 0);
+
+                    if (isMeasureStart) {
+                        ctx.strokeStyle = '#8a7a6a';
+                        ctx.lineWidth = 2;
+                        ctx.setLineDash([]);
+                    } else if (isBeatStart) {
+                        ctx.strokeStyle = '#c0b8a8';
+                        ctx.lineWidth = 1;
+                        ctx.setLineDash([]);
+                    } else {
+                        ctx.strokeStyle = '#d8d0c0';
+                        ctx.lineWidth = 1;
+                        ctx.setLineDash([3, 3]);
+                    }
+
+                    ctx.beginPath();
+                    ctx.moveTo(x, topMargin);
+                    ctx.lineTo(x, topMargin + totalPitchRows * rowHeight);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                }
+
+                const measureFontSize = halfBeatWidth < 12 ? 9 : 11;
+                ctx.fillStyle = '#8a7a6a';
+                ctx.font = `${measureFontSize}px "Courier New", monospace`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'bottom';
+                for (let m = 0; m < state.totalMeasures; m++) {
+                    const hbStart = m * state.halfBeatsPerMeasure;
+                    const x = leftMargin + hbStart * halfBeatWidth + (state.halfBeatsPerMeasure * halfBeatWidth) / 2;
+                    ctx.fillText(`第${m + 1}小节`, x, topMargin - 8);
+                }
+
+                for (const note of notes) {
+                    const x = leftMargin + note.hb * halfBeatWidth;
+                    const y = topMargin + note.pitchIdx * rowHeight;
+
+                    ctx.beginPath();
+                    ctx.arc(x, y, holeRadius, 0, Math.PI * 2);
+                    ctx.fillStyle = '#3a3028';
+                    ctx.fill();
+
+                    if (holeRadius >= 3) {
+                        ctx.beginPath();
+                        ctx.arc(x - 1, y - 1, holeRadius * 0.35, 0, Math.PI * 2);
+                        ctx.fillStyle = 'rgba(255,255,255,0.35)';
+                        ctx.fill();
+                    }
+
+                    if (note.duration > 1) {
+                        const startX = x;
+                        const endX = leftMargin + (note.hb + note.duration) * halfBeatWidth;
+                        ctx.fillStyle = 'rgba(58, 48, 40, 0.10)';
+                        ctx.fillRect(startX, y - rowHeight * 0.3, endX - startX, rowHeight * 0.6);
+
+                        ctx.beginPath();
+                        ctx.arc(x, y, holeRadius, 0, Math.PI * 2);
+                        ctx.fillStyle = '#3a3028';
+                        ctx.fill();
+                    }
+                }
+
+                ctx.fillStyle = '#6a5a4a';
+                ctx.font = '10px "Courier New", monospace';
+                ctx.textAlign = 'right';
+                ctx.textBaseline = 'middle';
+                for (let r = 0; r < totalPitchRows; r++) {
+                    const y = topMargin + r * rowHeight;
+                    const p = pitchList[r];
+                    ctx.fillText(p.simple, leftMargin - 8, y);
+                }
+
+                tapeEmptyHint.style.display = 'none';
+                tapeCanvas.style.display = 'block';
+                tapeReady = true;
+                tapeGenerated = true;
+
+                downloadBtn.disabled = false;
+                generateBtn.disabled = true;
+
+                const dprNote = dpr === 1 ? '（dpr=1，较宽谱面）' : '';
+                previewMeta.textContent = `1 格 = 半拍 | ${state.totalMeasures} 小节 · ${state.timeSig} | 宽 ${Math.floor(cssWidth)}px ${dprNote}`;
+                updateStatus('✅ 纸带已生成');
+            }
+
+            document.getElementById('clearNotesBtn').addEventListener('click', function() {
+                if (!confirm('确定要清空当前所有音符吗？')) {
+                    return;
+                }
+                pushHistory();
+                state.data = pitchList.map(() => new Array(state.totalHalfBeats).fill(0));
+
+                if (state.mode === 'piano') {
+                    for (let i = 0; i < pitchList.length; i++) {
+                        renderRow(i);
+                    }
+                    if (selectedCell) {
+                        selectedCell.classList.remove('active');
+                        selectedCell = null;
+                    }
+                } else {
+                    for (let m = 0; m < state.totalMeasures; m++) {
+                        for (let b = 0; b < state.beatsPerMeasure; b++) {
+                            jianpuData[m][b].duration = 0;
+                            jianpuData[m][b].pitch = '';
+                            jianpuData[m][b].pitch2 = '';
+                            jianpuData[m][b].isExtension = false;
+                            jianpuData[m][b].occupiedBy = null;
+                        }
+                    }
+                    rebuildJianpuGrid();
+                }
+
+                state.activePitch = null;
+                state.activeHalfBeat = null;
+                state.activeDuration = 0;
+
+                resetTapeUI();
+                generateBtn.disabled = false;
+                updateStatus('已清空音符');
+            });
+
+            document.getElementById('clearTapeBtn').addEventListener('click', function() {
+                resetTapeUI();
+                generateBtn.disabled = false;
+                updateStatus('纸带已清空，可重新生成');
+            });
+
+            function resetTapeUI() {
+                tapeReady = false;
+                tapeGenerated = false;
+                tapeCanvas.style.display = 'none';
+                tapeEmptyHint.style.display = 'block';
+                tapeEmptyHint.textContent = '编辑音符后，点击「生成30音纸带谱」';
+                previewMeta.textContent = '';
+                downloadBtn.disabled = true;
+            }
+
+            generateBtn.addEventListener('click', function() {
+                if (tapeGenerated) {
+                    showToast('纸带已生成，如需修改请先点「清空纸带」', true);
+                    return;
+                }
+
+                let notes = [];
+
+                if (state.mode === 'jianpu') {
+                    notes = collectJianpuNotes();
+                } else {
+                    for (let p = 0; p < state.data.length; p++) {
+                        for (let hb = 0; hb < state.totalHalfBeats; hb++) {
+                            const val = state.data[p][hb];
+                            if (val > 0) {
+                                notes.push({ pitchIdx: p, hb: hb, duration: val });
+                            }
+                        }
+                    }
+                }
+
+                checkAndGenerate(notes);
+            });
+
+            downloadBtn.addEventListener('click', function() {
+                if (!tapeReady) {
+                    showToast('请先生成纸带', true);
+                    return;
+                }
+
+                const filename = `八音盒纸带谱_${state.timeSig}_${state.totalMeasures}小节.jpg`;
+                const W = tapeCanvas.width;
+                const H = tapeCanvas.height;
+
+                const MAX_SIDE = 16384;
+                if (W > MAX_SIDE || H > MAX_SIDE) {
+                    showToast(`图片 ${W}×${H}px 超过浏览器上限，请减少小节数`, true);
+                    return;
+                }
+
+                if (!tapeCanvas.toBlob) {
+                    try {
+                        const dataUrl = tapeCanvas.toDataURL('image/jpeg', 0.95);
+                        fallbackDownload(dataUrl, filename);
+                    } catch (e) {
+                        showToast('下载失败：' + e.message, true);
+                    }
+                    return;
+                }
+
+                downloadBtn.disabled = true;
+                downloadBtn.textContent = '⏳ 生成中…';
+
+                tapeCanvas.toBlob(function(blob) {
+                    downloadBtn.disabled = false;
+                    downloadBtn.textContent = '⬇ 下载 JPG';
+
+                    if (!blob) {
+                        showToast('生成图片失败，请重试', true);
+                        return;
+                    }
+
+                    const isMobile = /iPad|iPhone|iPod|Android/i.test(navigator.userAgent);
+                    if (isMobile && navigator.canShare && navigator.share) {
+                        try {
+                            const file = new File([blob], filename, { type: 'image/jpeg' });
+                            if (navigator.canShare({ files: [file] })) {
+                                navigator.share({
+                                    files: [file],
+                                    title: '八音盒纸带谱',
+                                }).then(() => {
+                                    showToast('已分享 / 保存');
+                                }).catch((err) => {
+                                    if (err && err.name === 'AbortError') {
+                                    } else {
+                                        fallbackDownloadBlob(blob, filename);
+                                    }
+                                });
+                                return;
+                            }
+                        } catch (e) {}
+                    }
+
+                    fallbackDownloadBlob(blob, filename);
+                }, 'image/jpeg', 0.95);
+            });
+
+            function fallbackDownloadBlob(blob, filename) {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                a.style.display = 'none';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+
+                setTimeout(() => URL.revokeObjectURL(url), 1500);
+
+                if (isWeChat()) {
+                    showToast('微信内可能无法直接下载，请点右上角用浏览器打开', true);
+                } else if (isIOS()) {
+                    showToast('如未自动保存，请在新窗口长按图片保存');
+                } else {
+                    showToast('JPG 已开始下载');
+                }
+            }
+
+            function fallbackDownload(dataUrl, filename) {
+                const a = document.createElement('a');
+                a.href = dataUrl;
+                a.download = filename;
+                a.style.display = 'none';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                showToast('JPG 已开始下载');
+            }
+
+            function isIOS() {
+                return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+                       (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+            }
+
+            function isWeChat() {
+                return /MicroMessenger/i.test(navigator.userAgent);
+            }
+
+            undoBtn.addEventListener('click', undo);
+            redoBtn.addEventListener('click', redo);
+
+            document.addEventListener('keydown', function(e) {
+                const isInput = e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA';
+                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+                    if (isInput) return;
+                    e.preventDefault();
+                    if (e.shiftKey) {
+                        redo();
+                    } else {
+                        undo();
+                    }
+                } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+                    if (isInput) return;
+                    e.preventDefault();
+                    redo();
+                } else if (e.key === 'Delete' || e.key === 'Backspace') {
+                    if (isInput) return;
+                    if (state.mode === 'piano' && state.activePitch !== null && state.activeHalfBeat !== null) {
+                        e.preventDefault();
+                        pushHistory();
+                        clearNoteAt(state.activePitch, state.activeHalfBeat);
+                        renderRow(state.activePitch);
+                        state.activeDuration = 0;
+                        updateStatus('已清除');
+                        resetTapeUI();
+                        generateBtn.disabled = false;
+                    }
+                }
+            });
+
+            function updateStatus(msg, isError) {
+                statusText.innerHTML = msg;
+                statusText.classList.toggle('error', !!isError);
+            }
+
+            let toastTimer = null;
+            function showToast(msg, isError) {
+                clearTimeout(toastTimer);
+                toastEl.textContent = msg;
+                toastEl.className = 'toast show' + (isError ? ' error' : '');
+                toastTimer = setTimeout(() => {
+                    toastEl.classList.remove('show');
+                }, 3200);
+            }
+
+        })();
+    </script>
+</body>
+</html>
