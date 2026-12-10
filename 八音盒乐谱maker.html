@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>八音盒乐谱 maker · 韵升30音纸带谱</title>
+    <title data-i18n="docTitle">八音盒乐谱 maker · 韵升30音纸带谱</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body { font-family: 'Segoe UI', 'PingFang SC', Roboto, sans-serif; background: #1e1e2f; color: #eee; padding: 24px; }
@@ -96,23 +96,32 @@
         .toast { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); background: #f5d76e; color: #1e1e2f; padding: 10px 24px; border-radius: 8px; font-weight: 600; font-size: 14px; z-index: 200; opacity: 0; transition: opacity 0.3s; pointer-events: none; max-width: 90vw; text-align: center; }
         .toast.show { opacity: 1; }
         .toast.error { background: #f87171; color: #fff; }
+        .lang-switch {
+            position: fixed; top: 16px; right: 16px; z-index: 300;
+            background: #2a2a3c; color: #f5d76e;
+            border: 1px solid #f5d76e; border-radius: 20px;
+            padding: 6px 18px; font-size: 13px; font-weight: 600;
+            letter-spacing: 1px; cursor: pointer; transition: 0.2s;
+        }
+        .lang-switch:hover { background: #f5d76e; color: #1e1e2f; }
     </style>
 </head>
 <body>
+    <button class="lang-switch" id="langSwitch" type="button" aria-label="Switch language">EN</button>
     <div class="app">
         <div id="startScreen">
-            <h1>🎵 八音盒乐谱 maker</h1>
-            <p class="sub">韵升 30 音机芯 · 支持钢琴窗 / 简谱两种输入</p>
+            <h1 data-i18n="appTitle">🎵 八音盒乐谱 maker</h1>
+            <p class="sub" data-i18n="appSub">韵升 30 音机芯 · 支持钢琴窗 / 简谱两种输入</p>
 
             <div class="start-card">
-                <h2>开始前，请了解输入规则</h2>
-                <p>本工具默认适配 <strong>韵升 30 音机芯（F3-A6）</strong>，你可以在下方自定义音域。</p>
+                <h2 data-i18n="rulesTitle">开始前，请了解输入规则</h2>
+                <p data-i18n-html="rulesIntro">本工具默认适配 <strong>韵升 30 音机芯（F3-A6）</strong>，你可以在下方自定义音域。</p>
 
-                <p style="margin-top:16px;"><span class="highlight">▸ 钢琴窗模式</span></p>
-                <p>在网格中点击格子来放置音符。每次点击会按 <strong>全音符(4拍) → 二分音符(2拍) → 四分音符(1拍) → 八分音符(½拍) → 空</strong> 循环切换。已经填了音高的格子不会被误触改变时值，需要先清空再重新设置。</p>
+                <p style="margin-top:16px;" data-i18n-html="pianoModeTitle"><span class="highlight">▸ 钢琴窗模式</span></p>
+                <p data-i18n-html="pianoRule">在网格中点击格子来放置音符。每次点击会按 <strong>全音符(4拍) → 二分音符(2拍) → 四分音符(1拍) → 八分音符(½拍) → 空</strong> 循环切换。已经填了音高的格子不会被误触改变时值，需要先清空再重新设置。</p>
 
-                <p style="margin-top:16px;"><span class="highlight">▸ 简谱输入模式</span></p>
-                <p>预先按拍号划分好小节，每个四分音符位置有一个横线空位。点击空位上方的时值按钮可以切换 <strong>全(4拍) → 二分(2拍) → 四分(1拍) → 八分(½拍) → 空</strong>。如果当前剩余拍数放不下大时值，会自动跳过并尝试更小的时值。空位内可以直接输入简谱：</p>
+                <p style="margin-top:16px;"><span class="highlight" data-i18n="jianpuModeTitle">▸ 简谱输入模式</span></p>
+                <p data-i18n-html="jianpuRule">预先按拍号划分好小节，每个四分音符位置有一个横线空位。点击空位上方的时值按钮可以切换 <strong>全(4拍) → 二分(2拍) → 四分(1拍) → 八分(½拍) → 空</strong>。如果当前剩余拍数放不下大时值，会自动跳过并尝试更小的时值。空位内可以直接输入简谱：</p>
                 <div class="example">
                     1 2 3 4 5 6 7<br>
                     #1 升1 &nbsp;|&nbsp; b7 降7<br>
@@ -120,13 +129,13 @@
                     1. 高一个八度 &nbsp;|&nbsp; 1.. 高两个八度<br>
                     0 休止符
                 </div>
-                <p>以 <strong>4</strong> 为中央组。韵升 30 音机芯的最低音是 <strong>F3</strong>，最高音是 <strong>A6</strong>。超出音域的音符在生成纸带时会被自动跳过。</p>
-                <p style="color:#f87171;">⚠ 八音盒同一音高至少间隔一拍才能再次发声，间隔不足会被吞音。工具会在生成纸带时自动校验并提示。</p>
-                <p style="color:#7dd3fc;">💡 不需要填满所有空位，只要至少有一个有效音符即可生成纸带，未填写的槽位视为休止。</p>
+                <p data-i18n-html="rangeRule">以 <strong>4</strong> 为中央组。韵升 30 音机芯的最低音是 <strong>F3</strong>，最高音是 <strong>A6</strong>。超出音域的音符在生成纸带时会被自动跳过。</p>
+                <p data-i18n-html="gapRule" style="color:#f87171;">⚠ 八音盒同一音高至少间隔一拍才能再次发声，间隔不足会被吞音。工具会在生成纸带时自动校验并提示。</p>
+                <p data-i18n-html="restRule" style="color:#7dd3fc;">💡 不需要填满所有空位，只要至少有一个有效音符即可生成纸带，未填写的槽位视为休止。</p>
 
                 <div class="start-actions">
                     <div class="field">
-                        <label>拍号</label>
+                        <label data-i18n="timeSig">拍号</label>
                         <select id="startTimeSig">
                             <option value="4/4" selected>4/4</option>
                             <option value="3/4">3/4</option>
@@ -134,26 +143,26 @@
                         </select>
                     </div>
                     <div class="field">
-                        <label>BPM</label>
+                        <label data-i18n="bpm">BPM</label>
                         <input type="number" id="startBpm" value="80" min="40" max="200">
                     </div>
                     <div class="field">
-                        <label>总小节数（1-120）</label>
+                        <label data-i18n="measures">总小节数（1-120）</label>
                         <input type="number" id="startMeasures" value="8" min="1" max="120">
                     </div>
                     <div class="field">
-                        <label>输入模式</label>
+                        <label data-i18n="inputMode">输入模式</label>
                         <select id="startMode">
-                            <option value="piano" selected>钢琴窗（网格点击）</option>
-                            <option value="jianpu">简谱输入（横线空位）</option>
+                            <option value="piano" selected data-i18n="optPiano">钢琴窗（网格点击）</option>
+                            <option value="jianpu" data-i18n="optJianpu">简谱输入（横线空位）</option>
                         </select>
                     </div>
-                    <button class="btn" id="enterBtn">进入编辑</button>
+                    <button class="btn" id="enterBtn" data-i18n="enterBtn">进入编辑</button>
                 </div>
 
                 <div style="margin-top: 16px;">
                     <div class="field" style="flex:1;">
-                        <label>八音盒音域（逗号分隔，从低到高，默认韵升 F3-A6）</label>
+                        <label data-i18n="rangeLabel">八音盒音域（逗号分隔，从低到高，默认韵升 F3-A6）</label>
                         <input type="text" id="startPitchRange" value="F3,G3,C4,D4,E4,F4,G4,A4,A#4,B4,C5,C#5,D5,D#5,E5,F5,F#5,G5,G#5,A5,A#5,B5,C6,C#6,D6,D#6,E6,F6,G6,A6" style="width:100%; font-size:12px; font-family:monospace;">
                     </div>
                 </div>
@@ -161,7 +170,7 @@
         </div>
 
         <div id="editorScreen">
-            <h1 style="font-size:1.5rem;">🎵 八音盒乐谱 maker</h1>
+            <h1 style="font-size:1.5rem;" data-i18n="appTitle">🎵 八音盒乐谱 maker</h1>
             <p class="sub" id="modeHint"></p>
 
             <div class="editor-wrap" id="pianoEditorWrap">
@@ -176,7 +185,7 @@
                         </div>
                     </div>
                 </div>
-                <div class="empty-hint" id="emptyHint">点击格子放置音符</div>
+                <div class="empty-hint" id="emptyHint" data-i18n="clickCell">点击格子放置音符</div>
             </div>
 
             <div id="jianpuPanel">
@@ -188,27 +197,27 @@
 
             <div class="panel">
                 <div class="row">
-                    <button class="btn btn-outline btn-sm" id="backBtn">← 返回设置</button>
-                    <button class="btn btn-outline btn-sm" id="undoBtn" disabled>↶ 撤销</button>
-                    <button class="btn btn-outline btn-sm" id="redoBtn" disabled>↷ 重做</button>
-                    <button class="btn btn-outline btn-sm" id="clearNotesBtn">清空当前音符</button>
-                    <button class="btn btn-outline btn-sm" id="clearTapeBtn">清空纸带</button>
-                    <button class="btn" id="generateBtn">🎼 生成30音纸带谱</button>
-                    <span class="status" id="statusText">就绪</span>
+                    <button class="btn btn-outline btn-sm" id="backBtn" data-i18n="backBtn">← 返回设置</button>
+                    <button class="btn btn-outline btn-sm" id="undoBtn" disabled data-i18n="undoBtn">↶ 撤销</button>
+                    <button class="btn btn-outline btn-sm" id="redoBtn" disabled data-i18n="redoBtn">↷ 重做</button>
+                    <button class="btn btn-outline btn-sm" id="clearNotesBtn" data-i18n="clearNotesBtn">清空当前音符</button>
+                    <button class="btn btn-outline btn-sm" id="clearTapeBtn" data-i18n="clearTapeBtn">清空纸带</button>
+                    <button class="btn" id="generateBtn" data-i18n="generateBtn">🎼 生成30音纸带谱</button>
+                    <span class="status" id="statusText" data-i18n="ready">就绪</span>
                 </div>
             </div>
 
             <div class="preview-section">
                 <div class="preview-header">
-                    <h2>📜 30音纸带谱</h2>
+                    <h2 data-i18n="previewTitle">📜 30音纸带谱</h2>
                     <div class="preview-actions">
                         <span class="preview-meta" id="previewMeta"></span>
-                        <button class="btn btn-sm" id="downloadBtn" disabled>⬇ 下载 JPG</button>
+                        <button class="btn btn-sm" id="downloadBtn" disabled data-i18n="downloadBtn">⬇ 下载 JPG</button>
                     </div>
                 </div>
                 <div class="tape-scroll">
                     <div class="tape-canvas-wrap" id="tapeWrap">
-                        <div class="empty-hint" id="tapeEmptyHint">编辑音符后，点击「生成30音纸带谱」</div>
+                        <div class="empty-hint" id="tapeEmptyHint" data-i18n="tapeEmpty">编辑音符后，点击「生成30音纸带谱」</div>
                         <canvas id="tapeCanvas" style="display:none;"></canvas>
                     </div>
                 </div>
@@ -220,6 +229,223 @@
 
     <script>
         (function() {
+            /* ===== i18n engine ===== */
+            const I18N = {
+                zh: {
+                    docTitle: '八音盒乐谱 maker · 韵升30音纸带谱',
+                    appTitle: '🎵 八音盒乐谱 maker',
+                    appSub: '韵升 30 音机芯 · 支持钢琴窗 / 简谱两种输入',
+                    rulesTitle: '开始前，请了解输入规则',
+                    rulesIntro: '本工具默认适配 <strong>韵升 30 音机芯（F3-A6）</strong>，你可以在下方自定义音域。',
+                    pianoModeTitle: '<span class="highlight">▸ 钢琴窗模式</span>',
+                    pianoRule: '在网格中点击格子来放置音符。每次点击会按 <strong>全音符(4拍) → 二分音符(2拍) → 四分音符(1拍) → 八分音符(½拍) → 空</strong> 循环切换。已经填了音高的格子不会被误触改变时值，需要先清空再重新设置。',
+                    jianpuModeTitle: '▸ 简谱输入模式',
+                    jianpuRule: '预先按拍号划分好小节，每个四分音符位置有一个横线空位。点击空位上方的时值按钮可以切换 <strong>全(4拍) → 二分(2拍) → 四分(1拍) → 八分(½拍) → 空</strong>。如果当前剩余拍数放不下大时值，会自动跳过并尝试更小的时值。空位内可以直接输入简谱：',
+                    exSharp: '#1 升1',
+                    exFlat: 'b7 降7',
+                    exLow1: '.1 低一个八度',
+                    exLow2: '..1 低两个八度',
+                    exHigh1: '1. 高一个八度',
+                    exHigh2: '1.. 高两个八度',
+                    exRest: '0 休止符',
+                    rangeRule: '以 <strong>4</strong> 为中央组。韵升 30 音机芯的最低音是 <strong>F3</strong>，最高音是 <strong>A6</strong>。超出音域的音符在生成纸带时会被自动跳过。',
+                    gapRule: '⚠ 八音盒同一音高至少间隔一拍才能再次发声，间隔不足会被吞音。工具会在生成纸带时自动校验并提示。',
+                    restRule: '💡 不需要填满所有空位，只要至少有一个有效音符即可生成纸带，未填写的槽位视为休止。',
+                    timeSig: '拍号', bpm: 'BPM', measures: '总小节数（1-120）', inputMode: '输入模式',
+                    optPiano: '钢琴窗（网格点击）', optJianpu: '简谱输入（横线空位）',
+                    enterBtn: '进入编辑',
+                    rangeLabel: '八音盒音域（逗号分隔，从低到高，默认韵升 F3-A6）',
+                    jpHint: '空格位内输入简谱 · <code>#</code> 升号 · <code>b</code> 降号 · 左边点降八度 · 右边点升八度 · <code>0</code> 休止 · 以 4 为中央组',
+                    backBtn: '← 返回设置', undoBtn: '↶ 撤销', redoBtn: '↷ 重做',
+                    clearNotesBtn: '清空当前音符', clearTapeBtn: '清空纸带',
+                    generateBtn: '🎼 生成30音纸带谱', downloadBtn: '⬇ 下载 JPG',
+                    ready: '就绪', undone: '已撤销', redone: '已重做', cleared: '已清除',
+                    clickCell: '点击格子放置音符',
+                    previewTitle: '📜 30音纸带谱',
+                    tapeEmpty: '编辑音符后，点击「生成30音纸带谱」',
+                    alertMeasures: '总小节数请在 1~120 之间',
+                    alertRange: '音域解析失败，请检查输入格式',
+                    modeHintPiano: '钢琴窗模式 · 点击格子放置音符 · 全 → 二分 → 四分 → 八分 → 空',
+                    modeHintJianpu: '简谱输入模式 · 点击时值按钮切换全/二分/四分/八分 · 在横线空位中输入简谱',
+                    noSpace: '剩余空间不足，无法放置 {n} 拍音符',
+                    durWhole: '全音符', durHalf: '二分音符', durQuarter: '四分音符', durEighth: '八分音符', durEmpty: '空',
+                    statusCell: '第 {m} 小节 · 第 {b} 拍 · {p} → {d}',
+                    jpMeasure: '第{n}节',
+                    labelWhole: '全', labelHalf: '2分', labelQuarter: '4分', labelEighth: '8分',
+                    statusJp: '第{m}小节 第{b}拍 时值 → {d}',
+                    noNotes: '当前没有音符，请先编辑',
+                    gapErrorItem: '第 {m} 小节 {p} 同音间隔不足一拍（{g} 半拍），会被吞音',
+                    gapMore: ' 等 {n} 处',
+                    gapErrorStatus: '❌ {n} 处同音间隔不足一拍，请调整后再生成',
+                    canvasMeasure: '第{n}小节',
+                    dprNote: '（dpr=1，较宽谱面）',
+                    previewMeta: '1 格 = 半拍 | {m} 小节 · {ts} | 宽 {w}px {d}',
+                    tapeGenerated: '✅ 纸带已生成',
+                    confirmClear: '确定要清空当前所有音符吗？',
+                    notesCleared: '已清空音符',
+                    tapeCleared: '纸带已清空，可重新生成',
+                    tapeAlready: '纸带已生成，如需修改请先点「清空纸带」',
+                    genFirst: '请先生成纸带',
+                    filename: '八音盒纸带谱_{ts}_{m}小节.jpg',
+                    imgTooLarge: '图片 {w}×{h}px 超过浏览器上限，请减少小节数',
+                    downloadFail: '下载失败：',
+                    generating: '⏳ 生成中…',
+                    genFail: '生成图片失败，请重试',
+                    shareTitle: '八音盒纸带谱',
+                    shared: '已分享 / 保存',
+                    wechatTip: '微信内可能无法直接下载，请点右上角用浏览器打开',
+                    iosTip: '如未自动保存，请在新窗口长按图片保存',
+                    downloaded: 'JPG 已开始下载'
+                },
+                en: {
+                    docTitle: 'Music Box Score Maker · 30-Note Tape Score',
+                    appTitle: '🎵 Music Box Score Maker',
+                    appSub: '30-note music box movement · piano roll & numbered notation input',
+                    rulesTitle: 'Before you start — input rules',
+                    rulesIntro: 'This tool is tuned for the <strong>30-note music box movement (F3-A6)</strong> by default. You can customize the range below.',
+                    pianoModeTitle: '<span class="highlight">▸ Piano roll mode</span>',
+                    pianoRule: 'Click cells in the grid to place notes. Each click cycles <strong>Whole (4 beats) → Half (2) → Quarter (1) → Eighth (½) → empty</strong>. Cells that already have a pitch won\'t change duration by accident — clear them first.',
+                    jianpuModeTitle: '▸ Numbered notation mode',
+                    jianpuRule: 'Measures are pre-divided by time signature, with one slot per quarter note. Click the duration button above a slot to cycle <strong>whole (4) → half (2) → quarter (1) → eighth (½) → empty</strong>. If not enough beats remain, longer durations are skipped. Type jianpu directly into the slots:',
+                    exSharp: '#1 sharp 1', exFlat: 'b7 flat 7',
+                    exLow1: '.1 one octave lower', exLow2: '..1 two octaves lower',
+                    exHigh1: '1. one octave higher', exHigh2: '1.. two octaves higher',
+                    exRest: '0 rest',
+                    rangeRule: '<strong>4</strong> is the middle octave. The 30-note movement spans <strong>F3</strong> to <strong>A6</strong>. Notes outside the range are skipped when generating the tape.',
+                    gapRule: '⚠ The same pitch must be at least one beat apart to sound again; shorter gaps are swallowed. The tool checks this automatically when generating.',
+                    restRule: '💡 You don\'t need to fill every slot — one valid note is enough. Empty slots are treated as rests.',
+                    timeSig: 'Time signature', bpm: 'BPM', measures: 'Total measures (1-120)', inputMode: 'Input mode',
+                    optPiano: 'Piano roll (grid click)', optJianpu: 'Numbered notation (slots)',
+                    enterBtn: 'Start editing',
+                    rangeLabel: 'Music box range (comma-separated, low to high, default F3-A6)',
+                    jpHint: 'Enter jianpu in slots · <code>#</code> sharp · <code>b</code> flat · left dot lowers octave · right dot raises octave · <code>0</code> rest · 4 is middle octave',
+                    backBtn: '← Back to settings', undoBtn: '↶ Undo', redoBtn: '↷ Redo',
+                    clearNotesBtn: 'Clear notes', clearTapeBtn: 'Clear tape',
+                    generateBtn: '🎼 Generate tape score', downloadBtn: '⬇ Download JPG',
+                    ready: 'Ready', undone: 'Undone', redone: 'Redone', cleared: 'Cleared',
+                    clickCell: 'Click a cell to place a note',
+                    previewTitle: '📜 30-Note tape score',
+                    tapeEmpty: 'After editing notes, click "Generate tape score"',
+                    alertMeasures: 'Total measures must be between 1 and 120',
+                    alertRange: 'Failed to parse pitch range — check the input format',
+                    modeHintPiano: 'Piano roll · click cells to place notes · whole → half → quarter → eighth → empty',
+                    modeHintJianpu: 'Notation mode · click duration buttons for whole/half/quarter/eighth · type jianpu in the slots',
+                    noSpace: 'Not enough space left to place a {n}-beat note',
+                    durWhole: 'whole', durHalf: 'half', durQuarter: 'quarter', durEighth: 'eighth', durEmpty: 'empty',
+                    statusCell: 'Measure {m} · Beat {b} · {p} → {d}',
+                    jpMeasure: 'M{n}',
+                    labelWhole: 'W', labelHalf: '1/2', labelQuarter: '1/4', labelEighth: '1/8',
+                    statusJp: 'M{m} B{b} duration → {d}',
+                    noNotes: 'No notes yet — please add some first',
+                    gapErrorItem: 'Measure {m} {p}: same pitch less than one beat apart ({g} half-beats) — will be swallowed',
+                    gapMore: ' and {n} more',
+                    gapErrorStatus: '❌ {n} same-pitch gap(s) too short — adjust before generating',
+                    canvasMeasure: 'M{n}',
+                    dprNote: '(dpr=1, wider score)',
+                    previewMeta: '1 cell = half beat | {m} measures · {ts} | width {w}px {d}',
+                    tapeGenerated: '✅ Tape generated',
+                    confirmClear: 'Clear all current notes?',
+                    notesCleared: 'Notes cleared',
+                    tapeCleared: 'Tape cleared — ready to regenerate',
+                    tapeAlready: 'Tape already generated — click "Clear tape" to modify',
+                    genFirst: 'Please generate the tape first',
+                    filename: 'musicbox-tape_{ts}_{m}measures.jpg',
+                    imgTooLarge: 'Image {w}×{h}px exceeds browser limit — reduce the measure count',
+                    downloadFail: 'Download failed: ',
+                    generating: '⏳ Generating…',
+                    genFail: 'Failed to generate image — please retry',
+                    shareTitle: 'Music box tape score',
+                    shared: 'Shared / saved',
+                    wechatTip: 'Download may not work in WeChat — open in a browser via the top-right menu',
+                    iosTip: 'If it did not save automatically, long-press the image in the new tab to save',
+                    downloaded: 'JPG download started'
+                }
+            };
+
+            function getLang() {
+                try {
+                    var saved = localStorage.getItem('musicbox_lang');
+                    if (saved === 'zh' || saved === 'en') return saved;
+                } catch (e) {}
+                return /^zh/i.test(navigator.language || '') ? 'zh' : 'en';
+            }
+            let lang = getLang();
+            function t(key, vars) {
+                let str = (I18N[lang] && I18N[lang][key]) || I18N.zh[key] || key;
+                if (vars) {
+                    for (const k in vars) {
+                        str = str.split('{' + k + '}').join(vars[k]);
+                    }
+                }
+                return str;
+            }
+            function getDurationLabel(d) {
+                if (d === 8) return t('labelWhole');
+                if (d === 4) return t('labelHalf');
+                if (d === 2) return t('labelQuarter');
+                if (d === 1) return t('labelEighth');
+                return '—';
+            }
+            function refreshStaticI18n() {
+                document.documentElement.lang = (lang === 'zh') ? 'zh-CN' : 'en';
+                const btn = document.getElementById('langSwitch');
+                if (btn) btn.textContent = (lang === 'zh') ? 'EN' : '中文';
+                const titleEl = document.querySelector('title');
+                if (titleEl) titleEl.textContent = t('docTitle');
+                document.querySelectorAll('[data-i18n]').forEach(function (el) {
+                    el.textContent = t(el.getAttribute('data-i18n'));
+                });
+                document.querySelectorAll('[data-i18n-html]').forEach(function (el) {
+                    el.innerHTML = t(el.getAttribute('data-i18n-html'));
+                });
+                // Example block lines
+                const ex = {
+                    exSharp: null, exFlat: null, exLow1: null, exLow2: null,
+                    exHigh1: null, exHigh2: null, exRest: null
+                };
+                document.querySelectorAll('.example').forEach(function (el) {
+                    const lines = el.innerHTML.split(/<br\s*\/?>/i);
+                    if (lines.length >= 5) {
+                        lines[1] = t('exSharp') + ' &nbsp;|&nbsp; ' + t('exFlat');
+                        lines[2] = t('exLow1') + ' &nbsp;|&nbsp; ' + t('exLow2');
+                        lines[3] = t('exHigh1') + ' &nbsp;|&nbsp; ' + t('exHigh2');
+                        lines[4] = t('exRest');
+                        el.innerHTML = lines.join('<br>');
+                    }
+                });
+                // jianpu hint
+                const jp = document.querySelector('.jp-hint');
+                if (jp) jp.innerHTML = t('jpHint');
+                // Buttons that get overwritten while running
+                if (tapeGenerated) {
+                    downloadBtn.textContent = t('downloadBtn');
+                }
+                if (state && state.mode) {
+                    modeHint.textContent = state.mode === 'piano' ? t('modeHintPiano') : t('modeHintJianpu');
+                }
+                if (statusText && !statusText.classList.contains('error')) {
+                    // keep last status translated only if it is a known neutral status
+                }
+                if (tapeReady) {
+                    tapeEmptyHint.textContent = t('tapeEmpty');
+                } else {
+                    tapeEmptyHint.textContent = t('tapeEmpty');
+                }
+            }
+
+            const langBtn = document.getElementById('langSwitch');
+            if (langBtn) {
+                langBtn.addEventListener('click', function () {
+                    lang = (lang === 'zh') ? 'en' : 'zh';
+                    try { localStorage.setItem('musicbox_lang', lang); } catch (e) {}
+                    refreshStaticI18n();
+                    // re-render dynamic grids so duration labels follow the language
+                    if (state && state.mode === 'jianpu' && jianpuData && jianpuData.length) {
+                        rebuildJianpuGrid();
+                    }
+                });
+            }
+
             const DEFAULT_PITCH_RANGE = 'F3,G3,C4,D4,E4,F4,G4,A4,A#4,B4,C5,C#5,D5,D#5,E5,F5,F#5,G5,G#5,A5,A#5,B5,C6,C#6,D6,D#6,E6,F6,G6,A6';
 
             let pitchList = [];
@@ -328,13 +554,13 @@
                 const pitchRangeStr = document.getElementById('startPitchRange').value;
 
                 if (measures < 1 || measures > 120) {
-                    alert('总小节数请在 1~120 之间');
+                    alert(t('alertMeasures'));
                     return;
                 }
 
                 pitchList = parsePitchRange(pitchRangeStr);
                 if (pitchList.length === 0) {
-                    alert('音域解析失败，请检查输入格式');
+                    alert(t('alertRange'));
                     return;
                 }
 
@@ -364,12 +590,12 @@
                 if (mode === 'piano') {
                     pianoEditorWrap.style.display = 'block';
                     jianpuPanel.style.display = 'none';
-                    modeHint.textContent = '钢琴窗模式 · 点击格子放置音符 · 全 → 二分 → 四分 → 八分 → 空';
+                    modeHint.textContent = t('modeHintPiano');
                     buildPianoEditor();
                 } else {
                     pianoEditorWrap.style.display = 'none';
                     jianpuPanel.style.display = 'block';
-                    modeHint.textContent = '简谱输入模式 · 点击时值按钮切换全/二分/四分/八分 · 在横线空位中输入简谱';
+                    modeHint.textContent = t('modeHintJianpu');
                     buildJianpuEditor();
                 }
 
@@ -377,9 +603,9 @@
                 downloadBtn.disabled = true;
                 tapeCanvas.style.display = 'none';
                 tapeEmptyHint.style.display = 'block';
-                tapeEmptyHint.textContent = '编辑音符后，点击「生成30音纸带谱」';
+                tapeEmptyHint.textContent = t('tapeEmpty');
                 previewMeta.textContent = '';
-                updateStatus('就绪');
+                updateStatus(t('ready'));
             });
 
             document.getElementById('backBtn').addEventListener('click', function() {
@@ -408,7 +634,7 @@
                 jianpuData = prev.jianpuData;
                 renderAll();
                 updateUndoRedoButtons();
-                updateStatus('已撤销');
+                updateStatus(t('undone'));
             }
 
             function redo() {
@@ -422,7 +648,7 @@
                 jianpuData = next.jianpuData;
                 renderAll();
                 updateUndoRedoButtons();
-                updateStatus('已重做');
+                updateStatus(t('redone'));
             }
 
             function updateUndoRedoButtons() {
@@ -534,7 +760,7 @@
 
                 const maxSpace = state.totalHalfBeats - hb;
                 if (newVal > 0 && newVal > maxSpace) {
-                    showToast(`剩余空间不足，无法放置 ${newVal / 2} 拍音符`, true);
+                    showToast(t('noSpace', { n: newVal / 2 }), true);
                     return;
                 }
 
@@ -558,8 +784,8 @@
                 const pitchName = pitchList[pitchIdx].name;
                 const measureIdx = Math.floor(hb / state.halfBeatsPerMeasure) + 1;
                 const beatInMeasure = (hb % state.halfBeatsPerMeasure) / 2 + 1;
-                const durText = newVal === 0 ? '空' : (newVal === 8 ? '全音符' : newVal === 4 ? '二分音符' : newVal === 2 ? '四分音符' : '八分音符');
-                updateStatus(`第 ${measureIdx} 小节 · 第 ${beatInMeasure} 拍 · ${pitchName} → ${durText}`);
+                const durText = newVal === 0 ? t('durEmpty') : (newVal === 8 ? t('durWhole') : newVal === 4 ? t('durHalf') : newVal === 2 ? t('durQuarter') : t('durEighth'));
+                updateStatus(t('statusCell', { m: measureIdx, b: beatInMeasure, p: pitchName, d: durText }));
             }
 
             function clearNoteAt(pitchIdx, startHb) {
@@ -665,7 +891,7 @@
 
                     const labelDiv = document.createElement('div');
                     labelDiv.className = 'jp-measure-label';
-                    labelDiv.textContent = `第${m + 1}节`;
+                    labelDiv.textContent = t('jpMeasure', { n: m + 1 });
                     rowDiv.appendChild(labelDiv);
 
                     const contentDiv = document.createElement('div');
@@ -796,14 +1022,6 @@
                 return slotDiv;
             }
 
-            function getDurationLabel(d) {
-                if (d === 8) return '全';
-                if (d === 4) return '2分';
-                if (d === 2) return '4分';
-                if (d === 1) return '8分';
-                return '—';
-            }
-
             function cycleDuration(measureIdx, beatIdx) {
                 let slot = jianpuData[measureIdx][beatIdx];
 
@@ -868,7 +1086,7 @@
                 rebuildJianpuGrid();
                 resetTapeUI();
                 generateBtn.disabled = false;
-                updateStatus(`第${measureIdx + 1}小节 第${beatIdx + 1}拍 时值 → ${getDurationLabel(newDur)}`);
+                updateStatus(t('statusJp', { m: measureIdx + 1, b: beatIdx + 1, d: getDurationLabel(newDur) }));
             }
 
             const JIANPU_BASE = {
@@ -976,7 +1194,7 @@
 
             function checkAndGenerate(notes) {
                 if (!notes || notes.length === 0) {
-                    showToast('当前没有音符，请先编辑', true);
+                    showToast(t('noNotes'), true);
                     return false;
                 }
 
@@ -994,14 +1212,14 @@
                         if (gap < 2) {
                             const pitchName = pitchList[parseInt(p)].label;
                             const measureIdx = Math.floor(arr[i].hb / state.halfBeatsPerMeasure) + 1;
-                            errors.push(`第 ${measureIdx} 小节 ${pitchName} 同音间隔不足一拍（${gap} 半拍），会被吞音`);
+                            errors.push(t('gapErrorItem', { m: measureIdx, p: pitchName, g: gap }));
                         }
                     }
                 }
 
                 if (errors.length > 0) {
-                    showToast(errors[0] + (errors.length > 1 ? ` 等 ${errors.length} 处` : ''), true);
-                    updateStatus(`❌ ${errors.length} 处同音间隔不足一拍，请调整后再生成`, true);
+                    showToast(errors[0] + (errors.length > 1 ? t('gapMore', { n: errors.length }) : ''), true);
+                    updateStatus(t('gapErrorStatus', { n: errors.length }), true);
                     return false;
                 }
 
@@ -1093,7 +1311,7 @@
                 for (let m = 0; m < state.totalMeasures; m++) {
                     const hbStart = m * state.halfBeatsPerMeasure;
                     const x = leftMargin + hbStart * halfBeatWidth + (state.halfBeatsPerMeasure * halfBeatWidth) / 2;
-                    ctx.fillText(`第${m + 1}小节`, x, topMargin - 8);
+                    ctx.fillText(t('canvasMeasure', { n: m + 1 }), x, topMargin - 8);
                 }
 
                 for (const note of notes) {
@@ -1143,13 +1361,13 @@
                 downloadBtn.disabled = false;
                 generateBtn.disabled = true;
 
-                const dprNote = dpr === 1 ? '（dpr=1，较宽谱面）' : '';
-                previewMeta.textContent = `1 格 = 半拍 | ${state.totalMeasures} 小节 · ${state.timeSig} | 宽 ${Math.floor(cssWidth)}px ${dprNote}`;
-                updateStatus('✅ 纸带已生成');
+                const dprNote = dpr === 1 ? t('dprNote') : '';
+                previewMeta.textContent = t('previewMeta', { m: state.totalMeasures, ts: state.timeSig, w: Math.floor(cssWidth), d: dprNote });
+                updateStatus(t('tapeGenerated'));
             }
 
             document.getElementById('clearNotesBtn').addEventListener('click', function() {
-                if (!confirm('确定要清空当前所有音符吗？')) {
+                if (!confirm(t('confirmClear'))) {
                     return;
                 }
                 pushHistory();
@@ -1182,13 +1400,13 @@
 
                 resetTapeUI();
                 generateBtn.disabled = false;
-                updateStatus('已清空音符');
+                updateStatus(t('notesCleared'));
             });
 
             document.getElementById('clearTapeBtn').addEventListener('click', function() {
                 resetTapeUI();
                 generateBtn.disabled = false;
-                updateStatus('纸带已清空，可重新生成');
+                updateStatus(t('tapeCleared'));
             });
 
             function resetTapeUI() {
@@ -1196,14 +1414,14 @@
                 tapeGenerated = false;
                 tapeCanvas.style.display = 'none';
                 tapeEmptyHint.style.display = 'block';
-                tapeEmptyHint.textContent = '编辑音符后，点击「生成30音纸带谱」';
+                tapeEmptyHint.textContent = t('tapeEmpty');
                 previewMeta.textContent = '';
                 downloadBtn.disabled = true;
             }
 
             generateBtn.addEventListener('click', function() {
                 if (tapeGenerated) {
-                    showToast('纸带已生成，如需修改请先点「清空纸带」', true);
+                    showToast(t('tapeAlready'), true);
                     return;
                 }
 
@@ -1227,17 +1445,17 @@
 
             downloadBtn.addEventListener('click', function() {
                 if (!tapeReady) {
-                    showToast('请先生成纸带', true);
+                    showToast(t('genFirst'), true);
                     return;
                 }
 
-                const filename = `八音盒纸带谱_${state.timeSig}_${state.totalMeasures}小节.jpg`;
+                const filename = t('filename', { ts: state.timeSig, m: state.totalMeasures });
                 const W = tapeCanvas.width;
                 const H = tapeCanvas.height;
 
                 const MAX_SIDE = 16384;
                 if (W > MAX_SIDE || H > MAX_SIDE) {
-                    showToast(`图片 ${W}×${H}px 超过浏览器上限，请减少小节数`, true);
+                    showToast(t('imgTooLarge', { w: W, h: H }), true);
                     return;
                 }
 
@@ -1246,20 +1464,20 @@
                         const dataUrl = tapeCanvas.toDataURL('image/jpeg', 0.95);
                         fallbackDownload(dataUrl, filename);
                     } catch (e) {
-                        showToast('下载失败：' + e.message, true);
+                        showToast(t('downloadFail') + e.message, true);
                     }
                     return;
                 }
 
                 downloadBtn.disabled = true;
-                downloadBtn.textContent = '⏳ 生成中…';
+                downloadBtn.textContent = t('generating');
 
                 tapeCanvas.toBlob(function(blob) {
                     downloadBtn.disabled = false;
-                    downloadBtn.textContent = '⬇ 下载 JPG';
+                    downloadBtn.textContent = t('downloadBtn');
 
                     if (!blob) {
-                        showToast('生成图片失败，请重试', true);
+                        showToast(t('genFail'), true);
                         return;
                     }
 
@@ -1270,9 +1488,9 @@
                             if (navigator.canShare({ files: [file] })) {
                                 navigator.share({
                                     files: [file],
-                                    title: '八音盒纸带谱',
+                                    title: t('shareTitle'),
                                 }).then(() => {
-                                    showToast('已分享 / 保存');
+                                    showToast(t('shared'));
                                 }).catch((err) => {
                                     if (err && err.name === 'AbortError') {
                                     } else {
@@ -1301,11 +1519,11 @@
                 setTimeout(() => URL.revokeObjectURL(url), 1500);
 
                 if (isWeChat()) {
-                    showToast('微信内可能无法直接下载，请点右上角用浏览器打开', true);
+                    showToast(t('wechatTip'), true);
                 } else if (isIOS()) {
-                    showToast('如未自动保存，请在新窗口长按图片保存');
+                    showToast(t('iosTip'));
                 } else {
-                    showToast('JPG 已开始下载');
+                    showToast(t('downloaded'));
                 }
             }
 
@@ -1317,7 +1535,7 @@
                 document.body.appendChild(a);
                 a.click();
                 document.body.removeChild(a);
-                showToast('JPG 已开始下载');
+                showToast(t('downloaded'));
             }
 
             function isIOS() {
@@ -1354,7 +1572,7 @@
                         clearNoteAt(state.activePitch, state.activeHalfBeat);
                         renderRow(state.activePitch);
                         state.activeDuration = 0;
-                        updateStatus('已清除');
+                        updateStatus(t('cleared'));
                         resetTapeUI();
                         generateBtn.disabled = false;
                     }
@@ -1376,6 +1594,7 @@
                 }, 3200);
             }
 
+            refreshStaticI18n();
         })();
     </script>
 </body>

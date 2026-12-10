@@ -24,6 +24,14 @@
             flex-direction: column;
         }
         .wrap { max-width: 960px; margin: 0 auto; padding: 40px 24px; width: 100%; }
+        .lang-switch {
+            position: fixed; top: 16px; right: 16px; z-index: 50;
+            background: var(--panel); color: var(--accent);
+            border: 1px solid var(--accent); border-radius: 20px;
+            padding: 6px 18px; font-size: 13px; font-weight: 600;
+            letter-spacing: 1px; cursor: pointer; transition: 0.2s;
+        }
+        .lang-switch:hover { background: var(--accent); color: var(--bg); }
         header { text-align: center; padding: 48px 0 32px; }
         header .logo { font-size: 56px; line-height: 1; margin-bottom: 16px; }
         header h1 {
@@ -73,45 +81,124 @@
     </style>
 </head>
 <body>
+    <button class="lang-switch" id="langSwitch" type="button" aria-label="Switch language">EN</button>
     <div class="wrap">
         <header>
             <div class="logo">🎵</div>
-            <h1>八音盒乐谱 maker</h1>
-            <p class="tagline">韵升 30 音纸带谱在线制作工具 · 单文件网页应用</p>
+            <h1 data-i18n="title">八音盒乐谱 maker</h1>
+            <p class="tagline" data-i18n="tagline">韵升 30 音纸带谱在线制作工具 · 单文件网页应用</p>
         </header>
 
         <div class="cta">
-            <a class="btn" href="./八音盒乐谱maker.html">打开乐谱制作器 →</a>
+            <a class="btn" href="./八音盒乐谱maker.html" data-i18n="start">打开乐谱制作器 →</a>
         </div>
 
         <div class="grid">
             <div class="card">
-                <h2>🎹 双输入模式</h2>
-                <p>支持钢琴窗点击网格放置音符，也可直接用简谱输入（1-7、升降号、八度点），两种方式自由切换。</p>
+                <h2 data-i18n="c1h">🎹 双输入模式</h2>
+                <p data-i18n="c1p">支持钢琴窗点击网格放置音符，也可直接用简谱输入（1-7、升降号、八度点），两种方式自由切换。</p>
             </div>
             <div class="card">
-                <h2>🎼 30 音纸带谱</h2>
-                <p>默认适配韵升 30 音机芯（F3-A6），音域可自定义。按照拍号自动划分小节，生成标准打孔纸带预览。</p>
+                <h2 data-i18n="c2h">🎼 30 音纸带谱</h2>
+                <p data-i18n="c2p">默认适配韵升 30 音机芯（F3-A6），音域可自定义。按照拍号自动划分小节，生成标准打孔纸带预览。</p>
             </div>
             <div class="card">
-                <h2>⬇ 导出与分享</h2>
-                <p>一键生成纸带谱并下载为高清 JPG，内置撤销 / 重做，支持移动端分享保存，无需安装任何软件。</p>
+                <h2 data-i18n="c3h">⬇ 导出与分享</h2>
+                <p data-i18n="c3p">一键生成纸带谱并下载为高清 JPG，内置撤销 / 重做，支持移动端分享保存，无需安装任何软件。</p>
             </div>
         </div>
 
         <div class="steps">
-            <h2>快速开始</h2>
+            <h2 data-i18n="sH">快速开始</h2>
             <ol>
-                <li>点击上方「打开乐谱制作器」进入编辑器</li>
-                <li>设置调性、拍号、小节数与音域，点击「进入编辑」</li>
-                <li>在钢琴窗或简谱面板中输入旋律</li>
-                <li>点击「生成30音纸带谱」，确认后下载 JPG 即可用于打孔制作</li>
+                <li data-i18n="s1">点击上方「打开乐谱制作器」进入编辑器</li>
+                <li data-i18n="s2">设置调性、拍号、小节数与音域，点击「进入编辑」</li>
+                <li data-i18n="s3">在钢琴窗或简谱面板中输入旋律</li>
+                <li data-i18n="s4">点击「生成30音纸带谱」，确认后下载 JPG 即可用于打孔制作</li>
             </ol>
         </div>
     </div>
 
     <footer>
-        <p>v1.0.0 · 纯前端单文件应用，所有运算均在你的浏览器中完成，数据不上传 · <a href="https://github.com/howtoprove/music-box">GitHub 仓库</a></p>
+        <p><span data-i18n="foot">v1.1.0 · 纯前端单文件应用，所有运算均在你的浏览器中完成，数据不上传</span> · <a href="https://github.com/howtoprove/music-box">GitHub</a></p>
     </footer>
+
+    <script>
+        (function () {
+            var DICT = {
+                zh: {
+                    desc: '八音盒乐谱 maker —— 韵升30音纸带谱在线制作工具，支持钢琴窗与简谱两种输入方式。',
+                    title: '八音盒乐谱 maker',
+                    tagline: '韵升 30 音纸带谱在线制作工具 · 单文件网页应用',
+                    start: '打开乐谱制作器 →',
+                    c1h: '🎹 双输入模式',
+                    c1p: '支持钢琴窗点击网格放置音符，也可直接用简谱输入（1-7、升降号、八度点），两种方式自由切换。',
+                    c2h: '🎼 30 音纸带谱',
+                    c2p: '默认适配韵升 30 音机芯（F3-A6），音域可自定义。按照拍号自动划分小节，生成标准打孔纸带预览。',
+                    c3h: '⬇ 导出与分享',
+                    c3p: '一键生成纸带谱并下载为高清 JPG，内置撤销 / 重做，支持移动端分享保存，无需安装任何软件。',
+                    sH: '快速开始',
+                    s1: '点击上方「打开乐谱制作器」进入编辑器',
+                    s2: '设置调性、拍号、小节数与音域，点击「进入编辑」',
+                    s3: '在钢琴窗或简谱面板中输入旋律',
+                    s4: '点击「生成30音纸带谱」，确认后下载 JPG 即可用于打孔制作',
+                    foot: 'v1.1.0 · 纯前端单文件应用，所有运算均在你的浏览器中完成，数据不上传'
+                },
+                en: {
+                    desc: 'Music Box Score Maker — an online tape score tool for the Yunsheng 30-note movement, with piano roll and numbered notation input.',
+                    title: 'Music Box Score Maker',
+                    tagline: 'Tape score maker for the 30-note music box movement · single-file web app',
+                    start: 'Open Score Editor →',
+                    c1h: '🎹 Dual input modes',
+                    c1p: 'Place notes by clicking the piano-roll grid, or type numbered notation (1–7, sharps/flats, octave dots). Switch between them anytime.',
+                    c2h: '🎼 30-note tape score',
+                    c2p: 'Tuned for the Yunsheng 30-note movement (F3–A6) by default, with a customizable range. Measures are auto-divided by time signature into a standard punched-tape preview.',
+                    c3h: '⬇ Export & share',
+                    c3p: 'Generate the tape and download it as a high-resolution JPG. Undo/redo built in, mobile sharing supported, no installation required.',
+                    sH: 'Quick start',
+                    s1: 'Click “Open Score Editor” above to launch the editor',
+                    s2: 'Set time signature, measures and pitch range, then click “Start editing”',
+                    s3: 'Enter your melody on the piano roll or in the numbered notation panel',
+                    s4: 'Click “Generate Tape Score”, then download the JPG for punching',
+                    foot: 'v1.1.0 · Pure front-end single-file app — everything runs in your browser, no data uploaded'
+                }
+            };
+
+            function getLang() {
+                try {
+                    var saved = localStorage.getItem('musicbox_lang');
+                    if (saved === 'zh' || saved === 'en') return saved;
+                } catch (e) {}
+                return /^zh/i.test(navigator.language || '') ? 'zh' : 'en';
+            }
+
+            var lang = getLang();
+            var btn = document.getElementById('langSwitch');
+
+            function t(key) {
+                return (DICT[lang] && DICT[lang][key]) || DICT.zh[key] || key;
+            }
+
+            function applyLang() {
+                document.documentElement.lang = (lang === 'zh') ? 'zh-CN' : 'en';
+                btn.textContent = (lang === 'zh') ? 'EN' : '中文';
+                document.title = t('title');
+                var meta = document.querySelector('meta[name="description"]');
+                if (meta) meta.setAttribute('content', t('desc'));
+                var nodes = document.querySelectorAll('[data-i18n]');
+                for (var i = 0; i < nodes.length; i++) {
+                    nodes[i].textContent = t(nodes[i].getAttribute('data-i18n'));
+                }
+            }
+
+            btn.addEventListener('click', function () {
+                lang = (lang === 'zh') ? 'en' : 'zh';
+                try { localStorage.setItem('musicbox_lang', lang); } catch (e) {}
+                applyLang();
+            });
+
+            applyLang();
+        })();
+    </script>
 </body>
 </html>
