@@ -901,7 +901,8 @@
                         for (let b = 0; b < state.beatsPerMeasure; b++) {
                             const slot = jianpuData[m][v][b];
                             if (slot.duration > 1) {
-                                for (let i = 1; i < slot.duration; i++) {
+                                const beatsOccupied = slot.duration / 2;
+                                for (let i = 1; i < beatsOccupied; i++) {
                                     if (b + i < state.beatsPerMeasure) {
                                         jianpuData[m][v][b + i].isExtension = true;
                                         jianpuData[m][v][b + i].occupiedBy = { m, v, b };
@@ -1087,19 +1088,6 @@
                     });
                     inputWrap.appendChild(input);
 
-                    if (slot.duration === 8) {
-                        for (let i = 0; i < 3; i++) {
-                            const ext = document.createElement('div');
-                            ext.className = 'jp-extension';
-                            ext.textContent = '—';
-                            inputWrap.appendChild(ext);
-                        }
-                    } else if (slot.duration === 4) {
-                        const ext = document.createElement('div');
-                        ext.className = 'jp-extension';
-                        ext.textContent = '—';
-                        inputWrap.appendChild(ext);
-                    }
                 }
 
                 slotDiv.appendChild(inputWrap);
@@ -1147,7 +1135,8 @@
                 pushHistory();
 
                 if (newDur > 1) {
-                    for (let i = 1; i < newDur; i++) {
+                    const beatsOccupied = newDur / 2;
+                    for (let i = 1; i < beatsOccupied; i++) {
                         const nextB = beatIdx + i;
                         if (nextB < state.beatsPerMeasure) {
                             const nextSlot = voice[nextB];
