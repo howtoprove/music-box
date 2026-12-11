@@ -81,6 +81,12 @@
         .jp-input.small { width: 24px; font-size: 13px; }
         .jp-extension { width: 44px; height: 32px; display: flex; align-items: center; justify-content: center; color: #666; font-size: 14px; border: 1px dashed #444; border-radius: 6px; background: #222233; user-select: none; font-family: 'Courier New', monospace; }
         .jp-barline { width: 3px; height: 50px; background: #888; margin: 0 8px; align-self: center; flex-shrink: 0; }
+        .jp-voice-tag { font-size: 10px; color: #7a7a9a; width: 40px; flex-shrink: 0; text-align: right; padding-right: 8px; padding-top: 18px; font-family: 'Courier New', monospace; }
+        .jp-voice-row { display: flex; align-items: flex-start; }
+        .jp-add-voice { width: 30px; height: 30px; margin-top: 18px; flex-shrink: 0; border-radius: 8px; border: 1px dashed #f5d76e; background: transparent; color: #f5d76e; font-size: 20px; line-height: 26px; text-align: center; cursor: pointer; transition: 0.2s; user-select: none; }
+        .jp-add-voice:hover:not(.disabled) { background: #f5d76e; color: #1e1e2f; }
+        .jp-add-voice.disabled { opacity: 0.3; cursor: not-allowed; border-color: #555; color: #666; }
+        .jp-voice-label { font-size: 11px; color: #7dd3fc; width: 40px; flex-shrink: 0; text-align: right; padding-right: 8px; padding-top: 18px; font-family: 'Courier New', monospace; }
         .jp-hint { font-size: 12px; color: #888; margin-top: 12px; line-height: 1.8; }
         .jp-hint code { background: #1e1e2f; padding: 1px 6px; border-radius: 4px; color: #f5d76e; }
 
@@ -251,11 +257,19 @@
                     rangeRule: '以 <strong>4</strong> 为中央组。韵升 30 音机芯的最低音是 <strong>F3</strong>，最高音是 <strong>A6</strong>。超出音域的音符在生成纸带时会被自动跳过。',
                     gapRule: '⚠ 八音盒同一音高至少间隔一拍才能再次发声，间隔不足会被吞音。工具会在生成纸带时自动校验并提示。',
                     restRule: '💡 不需要填满所有空位，只要至少有一个有效音符即可生成纸带，未填写的槽位视为休止。',
+                    voiceLabel: '声部{n}',
+                    addVoiceHint: '＋ 增加声部',
+                    addVoiceMax: '最多增加 2 个声部（共 3 个）',
+                    addVoiceDone: '第 {m} 小节已增加声部 {v}',
+                    addVoiceLimit: '此小节已达声部上限（最多 3 个声部）',
+                    removeVoice: '移除声部',
+                    removeVoiceDone: '第 {m} 小节已移除声部 {v}',
+                    removeVoiceLast: '主声部不能移除',
                     timeSig: '拍号', bpm: 'BPM', measures: '总小节数（1-120）', inputMode: '输入模式',
                     optPiano: '钢琴窗（网格点击）', optJianpu: '简谱输入（横线空位）',
                     enterBtn: '进入编辑',
                     rangeLabel: '八音盒音域（逗号分隔，从低到高，默认韵升 F3-A6）',
-                    jpHint: '空格位内输入简谱 · <code>#</code> 升号 · <code>b</code> 降号 · 左边点降八度 · 右边点升八度 · <code>0</code> 休止 · 以 4 为中央组',
+                    jpHint: '空格位内输入简谱 · <code>#</code> 升号 · <code>b</code> 降号 · 左边点降八度 · 右边点升八度 · <code>0</code> 休止 · 以 4 为中央组<br>💡 同一拍要同时演奏多个音？点击小节右侧的 <code>＋</code> 增加声部（最多再增加 2 个），每个声部都能独立输入音符，生成纸带时会合并在同一小节。',
                     backBtn: '← 返回设置', undoBtn: '↶ 撤销', redoBtn: '↷ 重做',
                     clearNotesBtn: '清空当前音符', clearTapeBtn: '清空纸带',
                     generateBtn: '🎼 生成30音纸带谱', downloadBtn: '⬇ 下载 JPG',
@@ -314,11 +328,19 @@
                     rangeRule: '<strong>4</strong> is the middle octave. The 30-note movement spans <strong>F3</strong> to <strong>A6</strong>. Notes outside the range are skipped when generating the tape.',
                     gapRule: '⚠ The same pitch must be at least one beat apart to sound again; shorter gaps are swallowed. The tool checks this automatically when generating.',
                     restRule: '💡 You don\'t need to fill every slot — one valid note is enough. Empty slots are treated as rests.',
+                    voiceLabel: 'Voice {n}',
+                    addVoiceHint: '+ Add voice',
+                    addVoiceMax: 'Up to 2 extra voices (3 total)',
+                    addVoiceDone: 'Voice {v} added to measure {m}',
+                    addVoiceLimit: 'Voice limit reached for this measure (max 3)',
+                    removeVoice: 'Remove voice',
+                    removeVoiceDone: 'Voice {v} removed from measure {m}',
+                    removeVoiceLast: 'The main voice cannot be removed',
                     timeSig: 'Time signature', bpm: 'BPM', measures: 'Total measures (1-120)', inputMode: 'Input mode',
                     optPiano: 'Piano roll (grid click)', optJianpu: 'Numbered notation (slots)',
                     enterBtn: 'Start editing',
                     rangeLabel: 'Music box range (comma-separated, low to high, default F3-A6)',
-                    jpHint: 'Enter jianpu in slots · <code>#</code> sharp · <code>b</code> flat · left dot lowers octave · right dot raises octave · <code>0</code> rest · 4 is middle octave',
+                    jpHint: 'Enter jianpu in slots · <code>#</code> sharp · <code>b</code> flat · left dot lowers octave · right dot raises octave · <code>0</code> rest · 4 is middle octave<br>💡 Need multiple notes on the same beat? Click <code>+</code> at the right of a measure to add voices (up to 2 more). Each voice can be edited independently and they merge into the same measure when generating the tape.',
                     backBtn: '← Back to settings', undoBtn: '↶ Undo', redoBtn: '↷ Redo',
                     clearNotesBtn: 'Clear notes', clearTapeBtn: 'Clear tape',
                     generateBtn: '🎼 Generate tape score', downloadBtn: '⬇ Download JPG',
@@ -839,43 +861,49 @@
                 }
             }
 
+            function createVoiceData() {
+                const voice = [];
+                for (let b = 0; b < state.beatsPerMeasure; b++) {
+                    voice.push({
+                        duration: 0,
+                        pitch: '',
+                        pitch2: '',
+                        isExtension: false,
+                        occupiedBy: null,
+                    });
+                }
+                return voice;
+            }
+
             function buildJianpuEditor() {
                 jianpuGrid.innerHTML = '';
                 jianpuData = [];
-
                 for (let m = 0; m < state.totalMeasures; m++) {
-                    const measureData = [];
-                    for (let b = 0; b < state.beatsPerMeasure; b++) {
-                        measureData.push({
-                            duration: 0,
-                            pitch: '',
-                            pitch2: '',
-                            isExtension: false,
-                            occupiedBy: null,
-                        });
-                    }
-                    jianpuData.push(measureData);
+                    jianpuData.push([createVoiceData()]);
                 }
-
                 recalcOccupancy();
                 rebuildJianpuGrid();
             }
 
             function recalcOccupancy() {
                 for (let m = 0; m < state.totalMeasures; m++) {
-                    for (let b = 0; b < state.beatsPerMeasure; b++) {
-                        jianpuData[m][b].isExtension = false;
-                        jianpuData[m][b].occupiedBy = null;
+                    for (let v = 0; v < jianpuData[m].length; v++) {
+                        for (let b = 0; b < state.beatsPerMeasure; b++) {
+                            jianpuData[m][v][b].isExtension = false;
+                            jianpuData[m][v][b].occupiedBy = null;
+                        }
                     }
                 }
                 for (let m = 0; m < state.totalMeasures; m++) {
-                    for (let b = 0; b < state.beatsPerMeasure; b++) {
-                        const slot = jianpuData[m][b];
-                        if (slot.duration > 1) {
-                            for (let i = 1; i < slot.duration; i++) {
-                                if (b + i < state.beatsPerMeasure) {
-                                    jianpuData[m][b + i].isExtension = true;
-                                    jianpuData[m][b + i].occupiedBy = { m, b };
+                    for (let v = 0; v < jianpuData[m].length; v++) {
+                        for (let b = 0; b < state.beatsPerMeasure; b++) {
+                            const slot = jianpuData[m][v][b];
+                            if (slot.duration > 1) {
+                                for (let i = 1; i < slot.duration; i++) {
+                                    if (b + i < state.beatsPerMeasure) {
+                                        jianpuData[m][v][b + i].isExtension = true;
+                                        jianpuData[m][v][b + i].occupiedBy = { m, v, b };
+                                    }
                                 }
                             }
                         }
@@ -889,30 +917,79 @@
                     const rowDiv = document.createElement('div');
                     rowDiv.className = 'jp-measure-row';
 
-                    const labelDiv = document.createElement('div');
-                    labelDiv.className = 'jp-measure-label';
-                    labelDiv.textContent = t('jpMeasure', { n: m + 1 });
-                    rowDiv.appendChild(labelDiv);
+                    const voices = jianpuData[m];
+                    for (let v = 0; v < voices.length; v++) {
+                        const voiceRow = document.createElement('div');
+                        voiceRow.className = 'jp-voice-row';
 
-                    const contentDiv = document.createElement('div');
-                    contentDiv.className = 'jp-measure-content';
+                        const labelDiv = document.createElement('div');
+                        if (v === 0) {
+                            labelDiv.className = 'jp-measure-label';
+                            labelDiv.textContent = t('jpMeasure', { n: m + 1 });
+                        } else {
+                            labelDiv.className = 'jp-voice-label';
+                            labelDiv.textContent = t('voiceLabel', { n: v });
+                            labelDiv.title = t('removeVoice');
+                            labelDiv.style.cursor = 'pointer';
+                            labelDiv.addEventListener('click', function() {
+                                removeVoice(m, v);
+                            });
+                        }
+                        voiceRow.appendChild(labelDiv);
 
-                    for (let b = 0; b < state.beatsPerMeasure; b++) {
-                        const slot = jianpuData[m][b];
-                        const slotDiv = createJpSlot(m, b, slot);
-                        contentDiv.appendChild(slotDiv);
+                        const contentDiv = document.createElement('div');
+                        contentDiv.className = 'jp-measure-content';
+                        for (let b = 0; b < state.beatsPerMeasure; b++) {
+                            const slot = voices[v][b];
+                            contentDiv.appendChild(createJpSlot(m, v, b, slot));
+                        }
+                        const barline = document.createElement('div');
+                        barline.className = 'jp-barline';
+                        contentDiv.appendChild(barline);
+                        voiceRow.appendChild(contentDiv);
+                        rowDiv.appendChild(voiceRow);
                     }
 
-                    const barline = document.createElement('div');
-                    barline.className = 'jp-barline';
-                    contentDiv.appendChild(barline);
+                    const addBtn = document.createElement('div');
+                    addBtn.className = 'jp-add-voice' + (voices.length >= 3 ? ' disabled' : '');
+                    addBtn.textContent = voices.length >= 3 ? '·' : '+';
+                    addBtn.title = voices.length >= 3 ? t('addVoiceMax') : t('addVoiceHint');
+                    addBtn.addEventListener('click', function() {
+                        addVoice(m);
+                    });
+                    rowDiv.appendChild(addBtn);
 
-                    rowDiv.appendChild(contentDiv);
                     jianpuGrid.appendChild(rowDiv);
                 }
             }
 
-            function createJpSlot(measureIdx, beatIdx, slot) {
+            function addVoice(m) {
+                if (jianpuData[m].length >= 3) {
+                    showToast(t('addVoiceLimit'), true);
+                    return;
+                }
+                pushHistory();
+                jianpuData[m].push(createVoiceData());
+                rebuildJianpuGrid();
+                resetTapeUI();
+                generateBtn.disabled = false;
+                updateStatus(t('addVoiceDone', { m: m + 1, v: jianpuData[m].length - 1 }));
+            }
+
+            function removeVoice(m, v) {
+                if (v === 0) {
+                    showToast(t('removeVoiceLast'), true);
+                    return;
+                }
+                pushHistory();
+                jianpuData[m].splice(v, 1);
+                rebuildJianpuGrid();
+                resetTapeUI();
+                generateBtn.disabled = false;
+                updateStatus(t('removeVoiceDone', { m: m + 1, v: v }));
+            }
+
+            function createJpSlot(measureIdx, voiceIdx, beatIdx, slot) {
                 const slotDiv = document.createElement('div');
                 slotDiv.className = 'jp-slot';
                 slotDiv.dataset.measure = measureIdx;
@@ -939,7 +1016,7 @@
                 durBtn.textContent = getDurationLabel(slot.duration);
                 durBtn.addEventListener('click', function(e) {
                     e.stopPropagation();
-                    cycleDuration(measureIdx, beatIdx);
+                    cycleDuration(measureIdx, voiceIdx, beatIdx);
                 });
                 slotDiv.appendChild(durBtn);
 
@@ -1022,17 +1099,19 @@
                 return slotDiv;
             }
 
-            function cycleDuration(measureIdx, beatIdx) {
-                let slot = jianpuData[measureIdx][beatIdx];
+            function cycleDuration(measureIdx, voiceIdx, beatIdx) {
+                let voice = jianpuData[measureIdx][voiceIdx];
+                let slot = voice[beatIdx];
 
                 if (slot.isExtension && slot.occupiedBy) {
                     const prev = slot.occupiedBy;
-                    const prevSlot = jianpuData[prev.m][prev.b];
+                    const prevSlot = jianpuData[prev.m][prev.v][prev.b];
                     prevSlot.duration = 0;
                     prevSlot.pitch = '';
                     prevSlot.pitch2 = '';
                     recalcOccupancy();
-                    slot = jianpuData[measureIdx][beatIdx];
+                    voice = jianpuData[measureIdx][voiceIdx];
+                    slot = voice[beatIdx];
                 }
 
                 const remainingBeats = state.beatsPerMeasure - beatIdx;
@@ -1064,7 +1143,7 @@
                     for (let i = 1; i < newDur; i++) {
                         const nextB = beatIdx + i;
                         if (nextB < state.beatsPerMeasure) {
-                            const nextSlot = jianpuData[measureIdx][nextB];
+                            const nextSlot = voice[nextB];
                             if (nextSlot.duration > 0 && !nextSlot.isExtension) {
                                 nextSlot.duration = 0;
                                 nextSlot.pitch = '';
@@ -1152,37 +1231,40 @@
                 let globalHb = 0;
 
                 for (let m = 0; m < state.totalMeasures; m++) {
-                    for (let b = 0; b < state.beatsPerMeasure; b++) {
-                        const slot = jianpuData[m][b];
-                        const beatHb = b * 2;
+                    for (let v = 0; v < jianpuData[m].length; v++) {
+                        const voice = jianpuData[m][v];
+                        for (let b = 0; b < state.beatsPerMeasure; b++) {
+                            const slot = voice[b];
+                            const beatHb = b * 2;
 
-                        if (slot.isExtension) continue;
+                            if (slot.isExtension) continue;
 
-                        if (slot.duration === 8) {
-                            const parsed = parseJianpuToken(slot.pitch);
-                            if (parsed && !parsed.rest) {
-                                notes.push({ pitchIdx: parsed.pitchIdx, hb: globalHb + beatHb, duration: 8 });
-                            }
-                            b += 3;
-                        } else if (slot.duration === 4) {
-                            const parsed = parseJianpuToken(slot.pitch);
-                            if (parsed && !parsed.rest) {
-                                notes.push({ pitchIdx: parsed.pitchIdx, hb: globalHb + beatHb, duration: 4 });
-                            }
-                            b += 1;
-                        } else if (slot.duration === 2) {
-                            const parsed = parseJianpuToken(slot.pitch);
-                            if (parsed && !parsed.rest) {
-                                notes.push({ pitchIdx: parsed.pitchIdx, hb: globalHb + beatHb, duration: 2 });
-                            }
-                        } else if (slot.duration === 1) {
-                            const parsed1 = parseJianpuToken(slot.pitch);
-                            if (parsed1 && !parsed1.rest) {
-                                notes.push({ pitchIdx: parsed1.pitchIdx, hb: globalHb + beatHb, duration: 1 });
-                            }
-                            const parsed2 = parseJianpuToken(slot.pitch2);
-                            if (parsed2 && !parsed2.rest) {
-                                notes.push({ pitchIdx: parsed2.pitchIdx, hb: globalHb + beatHb + 1, duration: 1 });
+                            if (slot.duration === 8) {
+                                const parsed = parseJianpuToken(slot.pitch);
+                                if (parsed && !parsed.rest) {
+                                    notes.push({ pitchIdx: parsed.pitchIdx, hb: globalHb + beatHb, duration: 8 });
+                                }
+                                b += 3;
+                            } else if (slot.duration === 4) {
+                                const parsed = parseJianpuToken(slot.pitch);
+                                if (parsed && !parsed.rest) {
+                                    notes.push({ pitchIdx: parsed.pitchIdx, hb: globalHb + beatHb, duration: 4 });
+                                }
+                                b += 1;
+                            } else if (slot.duration === 2) {
+                                const parsed = parseJianpuToken(slot.pitch);
+                                if (parsed && !parsed.rest) {
+                                    notes.push({ pitchIdx: parsed.pitchIdx, hb: globalHb + beatHb, duration: 2 });
+                                }
+                            } else if (slot.duration === 1) {
+                                const parsed1 = parseJianpuToken(slot.pitch);
+                                if (parsed1 && !parsed1.rest) {
+                                    notes.push({ pitchIdx: parsed1.pitchIdx, hb: globalHb + beatHb, duration: 1 });
+                                }
+                                const parsed2 = parseJianpuToken(slot.pitch2);
+                                if (parsed2 && !parsed2.rest) {
+                                    notes.push({ pitchIdx: parsed2.pitchIdx, hb: globalHb + beatHb + 1, duration: 1 });
+                                }
                             }
                         }
                     }
@@ -1383,12 +1465,14 @@
                     }
                 } else {
                     for (let m = 0; m < state.totalMeasures; m++) {
-                        for (let b = 0; b < state.beatsPerMeasure; b++) {
-                            jianpuData[m][b].duration = 0;
-                            jianpuData[m][b].pitch = '';
-                            jianpuData[m][b].pitch2 = '';
-                            jianpuData[m][b].isExtension = false;
-                            jianpuData[m][b].occupiedBy = null;
+                        for (let v = 0; v < jianpuData[m].length; v++) {
+                            for (let b = 0; b < state.beatsPerMeasure; b++) {
+                                jianpuData[m][v][b].duration = 0;
+                                jianpuData[m][v][b].pitch = '';
+                                jianpuData[m][v][b].pitch2 = '';
+                                jianpuData[m][v][b].isExtension = false;
+                                jianpuData[m][v][b].occupiedBy = null;
+                            }
                         }
                     }
                     rebuildJianpuGrid();
