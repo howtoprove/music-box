@@ -86,6 +86,8 @@
         .jp-add-voice { width: 30px; height: 30px; margin-top: 18px; flex-shrink: 0; border-radius: 8px; border: 1px dashed #f5d76e; background: transparent; color: #f5d76e; font-size: 20px; line-height: 26px; text-align: center; cursor: pointer; transition: 0.2s; user-select: none; }
         .jp-add-voice:hover:not(.disabled) { background: #f5d76e; color: #1e1e2f; }
         .jp-add-voice.disabled { opacity: 0.3; cursor: not-allowed; border-color: #555; color: #666; }
+        .jp-remove-voice { width: 26px; height: 30px; margin-top: 18px; margin-left: 6px; flex-shrink: 0; border-radius: 8px; border: 1px dashed #f87171; background: transparent; color: #f87171; font-size: 18px; line-height: 26px; text-align: center; cursor: pointer; transition: 0.2s; user-select: none; }
+        .jp-remove-voice:hover { background: #f87171; color: #1e1e2f; }
         .jp-voice-label { font-size: 11px; color: #7dd3fc; width: 40px; flex-shrink: 0; text-align: right; padding-right: 8px; padding-top: 18px; font-family: 'Courier New', monospace; }
         .jp-hint { font-size: 12px; color: #888; margin-top: 12px; line-height: 1.8; }
         .jp-hint code { background: #1e1e2f; padding: 1px 6px; border-radius: 4px; color: #f5d76e; }
@@ -269,7 +271,7 @@
                     optPiano: '钢琴窗（网格点击）', optJianpu: '简谱输入（横线空位）',
                     enterBtn: '进入编辑',
                     rangeLabel: '八音盒音域（逗号分隔，从低到高，默认韵升 F3-A6）',
-                    jpHint: '空格位内输入简谱 · <code>#</code> 升号 · <code>b</code> 降号 · 左边点降八度 · 右边点升八度 · <code>0</code> 休止 · 以 4 为中央组<br>💡 同一拍要同时演奏多个音？点击小节右侧的 <code>＋</code> 增加声部（最多再增加 2 个），每个声部都能独立输入音符，生成纸带时会合并在同一小节。',
+                    jpHint: '空格位内输入简谱 · <code>#</code> 升号 · <code>b</code> 降号 · 左边点降八度 · 右边点升八度 · <code>0</code> 休止 · 以 4 为中央组<br>💡 同一拍要同时演奏多个音？点击小节右侧的 <code>＋</code> 增加声部（最多再增加 2 个），点击声部右侧的 <code>−</code> 删除该声部。每个声部都能独立输入音符，生成纸带时会合并在同一小节。',
                     backBtn: '← 返回设置', undoBtn: '↶ 撤销', redoBtn: '↷ 重做',
                     clearNotesBtn: '清空当前音符', clearTapeBtn: '清空纸带',
                     generateBtn: '🎼 生成30音纸带谱', downloadBtn: '⬇ 下载 JPG',
@@ -340,7 +342,7 @@
                     optPiano: 'Piano roll (grid click)', optJianpu: 'Numbered notation (slots)',
                     enterBtn: 'Start editing',
                     rangeLabel: 'Music box range (comma-separated, low to high, default F3-A6)',
-                    jpHint: 'Enter jianpu in slots · <code>#</code> sharp · <code>b</code> flat · left dot lowers octave · right dot raises octave · <code>0</code> rest · 4 is middle octave<br>💡 Need multiple notes on the same beat? Click <code>+</code> at the right of a measure to add voices (up to 2 more). Each voice can be edited independently and they merge into the same measure when generating the tape.',
+                    jpHint: 'Enter jianpu in slots · <code>#</code> sharp · <code>b</code> flat · left dot lowers octave · right dot raises octave · <code>0</code> rest · 4 is middle octave<br>💡 Need multiple notes on the same beat? Click <code>+</code> at the right of a measure to add voices (up to 2 more), and <code>&minus;</code> at the right of a voice to remove it. Each voice can be edited independently and they merge into the same measure when generating the tape.',
                     backBtn: '← Back to settings', undoBtn: '↶ Undo', redoBtn: '↷ Redo',
                     clearNotesBtn: 'Clear notes', clearTapeBtn: 'Clear tape',
                     generateBtn: '🎼 Generate tape score', downloadBtn: '⬇ Download JPG',
@@ -929,11 +931,6 @@
                         } else {
                             labelDiv.className = 'jp-voice-label';
                             labelDiv.textContent = t('voiceLabel', { n: v });
-                            labelDiv.title = t('removeVoice');
-                            labelDiv.style.cursor = 'pointer';
-                            labelDiv.addEventListener('click', function() {
-                                removeVoice(m, v);
-                            });
                         }
                         voiceRow.appendChild(labelDiv);
 
@@ -946,6 +943,16 @@
                         const barline = document.createElement('div');
                         barline.className = 'jp-barline';
                         contentDiv.appendChild(barline);
+                        if (v > 0) {
+                            const removeBtn = document.createElement('div');
+                            removeBtn.className = 'jp-remove-voice';
+                            removeBtn.textContent = '\u2212';
+                            removeBtn.title = t('removeVoice');
+                            removeBtn.addEventListener('click', function() {
+                                removeVoice(m, v);
+                            });
+                            contentDiv.appendChild(removeBtn);
+                        }
                         voiceRow.appendChild(contentDiv);
                         rowDiv.appendChild(voiceRow);
                     }
