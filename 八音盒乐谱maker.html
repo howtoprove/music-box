@@ -1868,38 +1868,56 @@
                 const totalHalfBeats = state.totalHalfBeats;
                 const totalPitchRows = pitchList.length;
 
-                // 保持 18px/半拍 的打孔刻度：先按 1x 尝试完整宽度，只有浏览器画布拒绝时才缩小。
-                // 不再为了塞进 14000px CSS 宽度而提前压缩长纸带。
+                // 优先维持 2x 画布分辨率，避免长谱从 57 小节起字体突然变糊。
                 const SAFE_CANVAS_SIDE = 16384;
+                const PREFERRED_CANVAS_SIDE = 32767;
                 const DESIRED_HALF_BEAT_WIDTH = 18;
                 const MIN_HALF_BEAT_WIDTH = 7;
-                let halfBeatWidth = DESIRED_HALF_BEAT_WIDTH;
-                let cssWidth = leftMargin + totalHalfBeats * halfBeatWidth + 20;
                 const cssHeight = topMargin + totalPitchRows * rowHeight + bottomMargin;
+
+                function tryCanvasSize(w, h) {
+                    const iw = Math.floor(w), ih = Math.floor(h);
+                    try {
+                        tapeCanvas.width = iw;
+                        tapeCanvas.height = ih;
+                    } catch (e) { return false; }
+                    return tapeCanvas.width === iw && tapeCanvas.height === ih;
+                }
 
                 let dpr = window.devicePixelRatio || 1;
                 if (dpr > 2) dpr = 2;
-                const maxDprByWidth = Math.floor(SAFE_CANVAS_SIDE / cssWidth);
-                const maxDprByHeight = Math.floor(SAFE_CANVAS_SIDE / cssHeight);
-                if (maxDprByWidth >= 1) {
-                    dpr = Math.max(1, Math.min(dpr, maxDprByWidth, maxDprByHeight));
-                } else {
-                    // 长纸带先试 1x 全尺寸；Chromium/Edge 通常允许，Safari 等会拒绝并回退。
+                if (dpr < 1) dpr = 1;
+                let halfBeatWidth = DESIRED_HALF_BEAT_WIDTH;
+                let cssWidth = leftMargin + totalHalfBeats * halfBeatWidth + 20;
+
+                // 先保留高 DPI，只在 32767px 画布上限放不下时才微调刻度
+                const maxCssForPreferred = Math.floor(PREFERRED_CANVAS_SIDE / dpr);
+                if (cssWidth > maxCssForPreferred) {
+                    halfBeatWidth = Math.max(MIN_HALF_BEAT_WIDTH, Math.floor((maxCssForPreferred - leftMargin - 20) / totalHalfBeats));
+                    cssWidth = leftMargin + totalHalfBeats * halfBeatWidth + 20;
+                }
+
+                let allocated = tryCanvasSize(cssWidth * dpr, cssHeight * dpr);
+                if (!allocated && dpr > 1) {
+                    // 浏览器拒绝高 DPI 画布时，退回 1x 原始刻度；仍放不下再缩到 16384px 安全上限
                     dpr = 1;
-                    try {
-                        tapeCanvas.width = Math.floor(cssWidth);
-                        tapeCanvas.height = Math.floor(cssHeight);
-                    } catch (e) {}
-                    if (tapeCanvas.width !== Math.floor(cssWidth) || tapeCanvas.height !== Math.floor(cssHeight)) {
+                    halfBeatWidth = DESIRED_HALF_BEAT_WIDTH;
+                    cssWidth = leftMargin + totalHalfBeats * halfBeatWidth + 20;
+                    if (cssWidth > SAFE_CANVAS_SIDE) {
                         halfBeatWidth = Math.max(MIN_HALF_BEAT_WIDTH, Math.floor((SAFE_CANVAS_SIDE - leftMargin - 20) / totalHalfBeats));
                         cssWidth = leftMargin + totalHalfBeats * halfBeatWidth + 20;
                     }
+                    allocated = tryCanvasSize(cssWidth, cssHeight);
+                }
+                if (!allocated) {
+                    dpr = 1;
+                    halfBeatWidth = Math.max(MIN_HALF_BEAT_WIDTH, Math.floor((SAFE_CANVAS_SIDE - leftMargin - 20) / totalHalfBeats));
+                    cssWidth = leftMargin + totalHalfBeats * halfBeatWidth + 20;
+                    tryCanvasSize(cssWidth, cssHeight);
                 }
 
                 const holeRadius = Math.max(2.5, Math.min(4, halfBeatWidth * 0.24));
 
-                tapeCanvas.width = Math.floor(cssWidth * dpr);
-                tapeCanvas.height = Math.floor(cssHeight * dpr);
                 tapeCanvas.style.width = cssWidth + 'px';
                 tapeCanvas.style.height = cssHeight + 'px';
 
