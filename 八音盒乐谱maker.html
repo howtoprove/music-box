@@ -56,10 +56,19 @@
         .cell:hover { background: rgba(245, 215, 110, 0.08); }
         .cell.measure-start { border-left: 2px solid #888; }
         .cell.beat-start { border-left: 1px solid #555; }
-        .cell.filled { background: rgba(245, 215, 110, 0.18); }
-        .cell.filled .note-dot { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 8px; height: 8px; border-radius: 50%; background: #f5d76e; box-shadow: 0 0 6px rgba(245, 215, 110, 0.6); pointer-events: none; }
-        .cell.extension { background: rgba(245, 215, 110, 0.08); cursor: pointer; }
-        .cell.extension::after { content: ''; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 100%; height: 2px; background: rgba(245, 215, 110, 0.45); }
+        .cell.filled { background: rgba(245, 215, 110, 0.10); }
+        .note-bar { position: absolute; top: 3px; height: 22px; box-sizing: border-box; border-radius: 6px; display: flex; align-items: stretch; z-index: 4; cursor: pointer;
+            background: #e8b84b; border: 1px solid #c99a2e; box-shadow: 0 1px 3px rgba(0,0,0,0.28);
+            transition: width 0.09s ease-out, background-color 0.12s; }
+        .note-bar:hover { background: #f2c65c; }
+        .note-bar.selected { outline: 2px solid #fff3b0; outline-offset: 1px; }
+        .note-bar.picked { background: #f5f8ff !important; border-color: #cfe0ff !important; box-shadow: 0 0 0 2px rgba(125,211,252,0.65), 0 1px 4px rgba(0,0,0,0.4) !important; }
+        .note-bar.picked .note-handle { border-left-color: rgba(120,150,190,0.5); }
+        .note-head { width: 0; min-width: 0; height: 100%; }
+        .note-body { flex: 1; height: 100%; cursor: grab; }
+        .note-bar.dragging .note-body { cursor: grabbing; }
+        .note-handle { width: 10px; min-width: 10px; height: 100%; cursor: ew-resize; }
+        .selection-rect { position: absolute; border: 1px solid rgba(125,211,252,0.9); background: rgba(125,211,252,0.14); z-index: 5; pointer-events: none; display: none; }
         .cell.active { outline: 2px solid #f5d76e; outline-offset: -2px; z-index: 3; }
         .status { margin-left: auto; font-size: 13px; color: #aaa; align-self: center; padding-left: 20px; }
         .status strong { color: #f5d76e; }
@@ -104,6 +113,20 @@
         .toast { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); background: #f5d76e; color: #1e1e2f; padding: 10px 24px; border-radius: 8px; font-weight: 600; font-size: 14px; z-index: 200; opacity: 0; transition: opacity 0.3s; pointer-events: none; max-width: 90vw; text-align: center; }
         .toast.show { opacity: 1; }
         .toast.error { background: #f87171; color: #fff; }
+        /* playback preview */
+        .play-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; cursor: crosshair; z-index: 5; }
+        .play-overlay.disabled { cursor: default; }
+        .playhead { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(34,197,94,0.9); box-shadow: 0 0 6px rgba(34,197,94,0.8); pointer-events: none; display: none; z-index: 6; }
+        .playhead::after { content: ''; position: absolute; top: 0; left: -4px; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 8px solid rgba(34,197,94,0.9); }
+        .startmark { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(225,29,72,0.85); pointer-events: none; display: none; z-index: 6; }
+        .startmark::after { content: ''; position: absolute; top: 0; left: -4px; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 8px solid rgba(225,29,72,0.85); }
+        .note-flash { position: absolute; border-radius: 50%; background: rgba(245,215,110,0.75); pointer-events: none; display: none; z-index: 6; }
+        .play-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; padding: 10px 12px; background: #22223a; border-radius: 8px; }
+        .play-controls .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        .play-pos { font-size: 12px; color: #7dd3fc; min-width: 132px; font-family: 'Courier New', monospace; }
+        .bpm-ctl { display: flex; gap: 6px; align-items: center; font-size: 12px; color: #aaa; }
+        .bpm-ctl input { width: 64px; background: #1e1e2f; border: 1px solid #555; border-radius: 6px; color: #f5d76e; padding: 4px 6px; font-size: 13px; font-family: 'Courier New', monospace; }
+        .play-tip { font-size: 11px; color: #888; margin-left: auto; }
         .lang-switch {
             position: fixed; top: 16px; right: 16px; z-index: 300;
             background: #2a2a3c; color: #f5d76e;
@@ -166,6 +189,7 @@
                         </select>
                     </div>
                     <button class="btn" id="enterBtn" data-i18n="enterBtn">进入编辑</button>
+                    <button class="btn btn-outline" id="resetSettingsBtn" type="button" data-i18n="resetSettingsBtn">↺ 恢复默认设置</button>
                 </div>
 
                 <div style="margin-top: 16px;">
@@ -227,6 +251,18 @@
                     <div class="tape-canvas-wrap" id="tapeWrap">
                         <div class="empty-hint" id="tapeEmptyHint" data-i18n="tapeEmpty">编辑音符后，点击「生成30音纸带谱」</div>
                         <canvas id="tapeCanvas" style="display:none;"></canvas>
+                        <div class="play-overlay disabled" id="playOverlay">
+                            <div class="startmark" id="startMark"></div>
+                            <div class="playhead" id="playhead"></div>
+                            <div class="note-flash" id="noteFlash"></div>
+                        </div>
+                    </div>
+                    <div class="play-controls" id="playControls">
+                        <button class="btn btn-sm" id="playBtn" disabled>▶ <span data-i18n="playBtn">试听旋律</span></button>
+                        <button class="btn btn-outline btn-sm" id="stopBtn" disabled data-i18n="stopBtn">⏹ 停止</button>
+                        <span class="play-pos" id="playPos"></span>
+                        <span class="bpm-ctl"><span data-i18n="bpm">BPM</span> <input type="number" id="playBpm" value="80" min="40" max="240"></span>
+                        <span class="play-tip" data-i18n="playTip">点击纸带指定播放起点</span>
                     </div>
                 </div>
             </div>
@@ -246,7 +282,7 @@
                     rulesTitle: '开始前，请了解输入规则',
                     rulesIntro: '本工具默认适配 <strong>韵升 30 音机芯（F3-A6）</strong>，你可以在下方自定义音域。',
                     pianoModeTitle: '<span class="highlight">▸ 钢琴窗模式</span>',
-                    pianoRule: '在网格中点击格子来放置音符。每次点击会按 <strong>全音符(4拍) → 二分音符(2拍) → 四分音符(1拍) → 八分音符(½拍) → 空</strong> 循环切换。已经填了音高的格子不会被误触改变时值，需要先清空再重新设置。',
+                    pianoRule: '在网格中点击格子放置音符，新音符默认 <strong>全音符（4拍）</strong>，之后会自动沿用你上次拖动调整出的长度。<strong>拖动音符尾部</strong>可任意调整长度（最小八分音符、精度半拍），松开时自动对齐到最近的竖线；<strong>右键点击音符</strong>可直接删除该音符。',
                     jianpuModeTitle: '▸ 简谱输入模式',
                     jianpuRule: '预先按拍号划分好小节，每个四分音符位置有一个横线空位。点击空位上方的时值按钮可以切换 <strong>全(4拍) → 二分(2拍) → 四分(1拍) → 八分(½拍) → 空</strong>。如果当前剩余拍数放不下大时值，会自动跳过并尝试更小的时值。空位内可以直接输入简谱：',
                     exSharp: '#1 升1',
@@ -270,22 +306,28 @@
                     timeSig: '拍号', bpm: 'BPM', measures: '总小节数（1-120）', inputMode: '输入模式',
                     optPiano: '钢琴窗（网格点击）', optJianpu: '简谱输入（横线空位）',
                     enterBtn: '进入编辑',
+                    resetSettingsBtn: '↺ 恢复默认设置',
+                    settingsRestored: '初始设置已恢复默认值',
                     rangeLabel: '八音盒音域（逗号分隔，从低到高，默认韵升 F3-A6）',
                     jpHint: '空格位内输入简谱 · <code>#</code> 升号 · <code>b</code> 降号 · 左边点降八度 · 右边点升八度 · <code>0</code> 休止 · 以 4 为中央组<br>💡 同一拍要同时演奏多个音？点击小节右侧的 <code>＋</code> 增加声部（最多再增加 2 个），点击声部右侧的 <code>−</code> 删除该声部。每个声部都能独立输入音符，生成纸带时会合并在同一小节。',
                     backBtn: '← 返回设置', undoBtn: '↶ 撤销', redoBtn: '↷ 重做',
                     clearNotesBtn: '清空当前音符', clearTapeBtn: '清空纸带',
                     generateBtn: '🎼 生成30音纸带谱', downloadBtn: '⬇ 下载 JPG',
                     ready: '就绪', undone: '已撤销', redone: '已重做', cleared: '已清除',
-                    clickCell: '点击格子放置音符',
+                    clickCell: '点击放置 · 拖动尾部任意调长（松开对齐竖线）· 右键删除',
                     previewTitle: '📜 30音纸带谱',
                     tapeEmpty: '编辑音符后，点击「生成30音纸带谱」',
                     alertMeasures: '总小节数请在 1~120 之间',
                     alertRange: '音域解析失败，请检查输入格式',
-                    modeHintPiano: '钢琴窗模式 · 点击格子放置音符 · 全 → 二分 → 四分 → 八分 → 空',
+                    modeHintPiano: '钢琴窗 · 点击放置 · 拖动尾部任意调长 · 右键删除',
                     modeHintJianpu: '简谱输入模式 · 点击时值按钮切换全/二分/四分/八分 · 在横线空位中输入简谱',
                     noSpace: '剩余空间不足，无法放置 {n} 拍音符',
-                    durWhole: '全音符', durHalf: '二分音符', durQuarter: '四分音符', durEighth: '八分音符', durEmpty: '空',
+                    durWhole: '全音符', durHalf: '二分音符', durQuarter: '四分音符', durEighth: '八分音符', durEmpty: '空', durBeats: '{n} 拍',
                     statusCell: '第 {m} 小节 · 第 {b} 拍 · {p} → {d}',
+                    noteDeleted: '已删除音符', noteResized: '音符长度已调整为 {d}',
+                    resizeConflict: '调整后会与其他音符重叠，已取消',
+                    notesMoved: '已移动 {n} 个音符', notesDeleted: '已删除 {n} 个音符', notesResized: '已调整 {n} 个音符长度',
+                    notesSelected: '已选中 {n} 个音符',
                     jpMeasure: '第{n}节',
                     labelWhole: '全', labelHalf: '2分', labelQuarter: '4分', labelEighth: '8分',
                     statusJp: '第{m}小节 第{b}拍 时值 → {d}',
@@ -311,6 +353,18 @@
                     shared: '已分享 / 保存',
                     wechatTip: '微信内可能无法直接下载，请点右上角用浏览器打开',
                     iosTip: '如未自动保存，请在新窗口长按图片保存',
+                    playBtn: '试听旋律', stopBtn: '⏹ 停止',
+                    playTip: '点击纸带指定播放起点',
+                    playPosIdle: '点击纸带选择起点',
+                    playPosSelected: '起点：第{m}小节 第{b}拍',
+                    playPosPlaying: '播放中 · 第{m}小节 第{b}拍',
+                    playNeedGen: '请先生成纸带',
+                    playNoNotes: '纸带上没有可播放的音符',
+                    playStart: '从第{m}小节第{b}拍开始播放',
+                    playStopped: '已停止播放',
+                    playEnded: '播放结束',
+                    playAudioFail: '浏览器不支持音频播放',
+                    playBpmRange: 'BPM 需在 40~240 之间',
                     downloaded: 'JPG 已开始下载'
                 },
                 en: {
@@ -320,7 +374,7 @@
                     rulesTitle: 'Before you start — input rules',
                     rulesIntro: 'This tool is tuned for the <strong>30-note music box movement (F3-A6)</strong> by default. You can customize the range below.',
                     pianoModeTitle: '<span class="highlight">▸ Piano roll mode</span>',
-                    pianoRule: 'Click cells in the grid to place notes. Each click cycles <strong>Whole (4 beats) → Half (2) → Quarter (1) → Eighth (½) → empty</strong>. Cells that already have a pitch won\'t change duration by accident — clear them first.',
+                    pianoRule: 'Click cells in the grid to place notes. New notes start as a <strong>whole note (4 beats)</strong>, then reuse the length you last set by dragging. <strong>Drag a note\u2019s tail</strong> to resize it freely at half-beat precision (minimum eighth note); it snaps to the nearest grid line when released. <strong>Right-click a note</strong> to delete it.',
                     jianpuModeTitle: '▸ Numbered notation mode',
                     jianpuRule: 'Measures are pre-divided by time signature, with one slot per quarter note. Click the duration button above a slot to cycle <strong>whole (4) → half (2) → quarter (1) → eighth (½) → empty</strong>. If not enough beats remain, longer durations are skipped. Type jianpu directly into the slots:',
                     exSharp: '#1 sharp 1', exFlat: 'b7 flat 7',
@@ -341,22 +395,28 @@
                     timeSig: 'Time signature', bpm: 'BPM', measures: 'Total measures (1-120)', inputMode: 'Input mode',
                     optPiano: 'Piano roll (grid click)', optJianpu: 'Numbered notation (slots)',
                     enterBtn: 'Start editing',
+                    resetSettingsBtn: '↺ Reset to defaults',
+                    settingsRestored: 'Initial settings restored to defaults',
                     rangeLabel: 'Music box range (comma-separated, low to high, default F3-A6)',
                     jpHint: 'Enter jianpu in slots · <code>#</code> sharp · <code>b</code> flat · left dot lowers octave · right dot raises octave · <code>0</code> rest · 4 is middle octave<br>💡 Need multiple notes on the same beat? Click <code>+</code> at the right of a measure to add voices (up to 2 more), and <code>&minus;</code> at the right of a voice to remove it. Each voice can be edited independently and they merge into the same measure when generating the tape.',
                     backBtn: '← Back to settings', undoBtn: '↶ Undo', redoBtn: '↷ Redo',
                     clearNotesBtn: 'Clear notes', clearTapeBtn: 'Clear tape',
                     generateBtn: '🎼 Generate tape score', downloadBtn: '⬇ Download JPG',
                     ready: 'Ready', undone: 'Undone', redone: 'Redone', cleared: 'Cleared',
-                    clickCell: 'Click a cell to place a note',
+                    clickCell: 'Click to place · drag tail to resize (snaps to grid) · right-click to delete',
                     previewTitle: '📜 30-Note tape score',
                     tapeEmpty: 'After editing notes, click "Generate tape score"',
                     alertMeasures: 'Total measures must be between 1 and 120',
                     alertRange: 'Failed to parse pitch range — check the input format',
-                    modeHintPiano: 'Piano roll · click cells to place notes · whole → half → quarter → eighth → empty',
+                    modeHintPiano: 'Piano roll · click to place · drag tail to resize · right-click to delete',
                     modeHintJianpu: 'Notation mode · click duration buttons for whole/half/quarter/eighth · type jianpu in the slots',
                     noSpace: 'Not enough space left to place a {n}-beat note',
-                    durWhole: 'whole', durHalf: 'half', durQuarter: 'quarter', durEighth: 'eighth', durEmpty: 'empty',
+                    durWhole: 'whole', durHalf: 'half', durQuarter: 'quarter', durEighth: 'eighth', durEmpty: 'empty', durBeats: '{n} beats',
                     statusCell: 'Measure {m} · Beat {b} · {p} → {d}',
+                    noteDeleted: 'Note deleted', noteResized: 'Note length set to {d}',
+                    resizeConflict: 'Resize cancelled — it would overlap another note',
+                    notesMoved: 'Moved {n} notes', notesDeleted: 'Deleted {n} notes', notesResized: 'Resized {n} notes',
+                    notesSelected: 'Selected {n} notes',
                     jpMeasure: 'M{n}',
                     labelWhole: 'W', labelHalf: '1/2', labelQuarter: '1/4', labelEighth: '1/8',
                     statusJp: 'M{m} B{b} duration → {d}',
@@ -382,6 +442,18 @@
                     shared: 'Shared / saved',
                     wechatTip: 'Download may not work in WeChat — open in a browser via the top-right menu',
                     iosTip: 'If it did not save automatically, long-press the image in the new tab to save',
+                    playBtn: 'Play melody', stopBtn: '⏹ Stop',
+                    playTip: 'Click the tape to set the playback start',
+                    playPosIdle: 'Click the tape to pick a start',
+                    playPosSelected: 'Start · M{m} B{b}',
+                    playPosPlaying: 'Playing · M{m} B{b}',
+                    playNeedGen: 'Please generate the tape first',
+                    playNoNotes: 'No playable notes on the tape',
+                    playStart: 'Playing from measure {m}, beat {b}',
+                    playStopped: 'Playback stopped',
+                    playEnded: 'Playback finished',
+                    playAudioFail: 'Your browser does not support audio playback',
+                    playBpmRange: 'BPM must be between 40 and 240',
                     downloaded: 'JPG download started'
                 }
             };
@@ -492,14 +564,7 @@
                     case 'A': digit = '6'; break;
                     case 'B': digit = '7'; break;
                 }
-                let simple = accidental + digit;
-                const diff = octave - 4;
-                if (diff > 0) {
-                    simple += '̇'.repeat(diff);
-                } else if (diff < 0) {
-                    simple += '̣'.repeat(-diff);
-                }
-                return simple;
+                return accidental + digit;
             }
 
             function parsePitchRange(str) {
@@ -524,6 +589,7 @@
                         name: name,
                         label: name,
                         simple: getSimpleFromName(name),
+                        octaveDiff: (function(){ const nm = name; const o = parseInt(nm[nm[1] === '#' ? 2 : 1]); return o - 4; })(),
                         sharp: name.includes('#')
                     };
                 });
@@ -549,6 +615,22 @@
             let jianpuData = [];
             let undoStack = [];
             let redoStack = [];
+            let lastNoteDuration = 8;   // new notes reuse the last dragged length; whole note initially
+            let resizeState = null;     // active tail-drag session
+            let moveState = null;       // active whole-note drag session
+            let selectedNotes = new Set();  // keys "pitchIdx:hb" of picked notes
+            let boxState = null;        // active marquee (box) selection session
+            let suppressCellClick = false; // prevent click-to-place right after a marquee drag
+
+            /* ===== playback preview state ===== */
+            let playNotes = [];          // active notes from last generated tape
+            let tapeGeom = null;         // { leftMargin, halfBeatWidth, topMargin, rowHeight }
+            let audioCtx = null;
+            let playTimer = null;
+            let playRaf = null;
+            let isPlaying = false;
+            let startHalfBeat = 0;       // click-selected start position (in half-beats)
+            let scheduledOscs = [];
 
             const startScreen = document.getElementById('startScreen');
             const editorScreen = document.getElementById('editorScreen');
@@ -569,6 +651,14 @@
             const toastEl = document.getElementById('toast');
             const undoBtn = document.getElementById('undoBtn');
             const redoBtn = document.getElementById('redoBtn');
+            const playOverlay = document.getElementById('playOverlay');
+            const playBtn = document.getElementById('playBtn');
+            const stopBtn = document.getElementById('stopBtn');
+            const playPos = document.getElementById('playPos');
+            const playBpm = document.getElementById('playBpm');
+            const startMark = document.getElementById('startMark');
+            const playhead = document.getElementById('playhead');
+            const noteFlash = document.getElementById('noteFlash');
 
             document.getElementById('enterBtn').addEventListener('click', function() {
                 const ts = document.getElementById('startTimeSig').value;
@@ -590,6 +680,7 @@
 
                 state.timeSig = ts;
                 state.bpm = bpm;
+                document.getElementById('playBpm').value = bpm;
                 state.totalMeasures = measures;
                 state.mode = mode;
 
@@ -606,6 +697,8 @@
                 tapeGenerated = false;
                 undoStack = [];
                 redoStack = [];
+                selectedNotes.clear();
+                suppressCellClick = false;
                 updateUndoRedoButtons();
 
                 startScreen.style.display = 'none';
@@ -630,6 +723,15 @@
                 tapeEmptyHint.textContent = t('tapeEmpty');
                 previewMeta.textContent = '';
                 updateStatus(t('ready'));
+            });
+
+            document.getElementById('resetSettingsBtn').addEventListener('click', function() {
+                document.getElementById('startTimeSig').value = '4/4';
+                document.getElementById('startBpm').value = '80';
+                document.getElementById('startMeasures').value = '8';
+                document.getElementById('startMode').value = 'piano';
+                document.getElementById('startPitchRange').value = DEFAULT_PITCH_RANGE;
+                showToast(t('settingsRestored'));
             });
 
             document.getElementById('backBtn').addEventListener('click', function() {
@@ -682,7 +784,7 @@
 
             function renderAll() {
                 if (state.mode === 'piano') {
-                    if (rowsContainer.children.length !== pitchList.length) {
+                    if (rowsContainer.querySelectorAll('.pitch-row').length !== pitchList.length) {
                         buildPianoEditor();
                     } else {
                         for (let i = 0; i < pitchList.length; i++) {
@@ -700,6 +802,17 @@
                 state.activePitch = null;
                 state.activeHalfBeat = null;
                 state.activeDuration = 0;
+                // 清理已不存在的音符选中项
+                const valid = new Set();
+                for (let p = 0; p < pitchList.length; p++) {
+                    const rowData = state.data[p];
+                    if (!rowData) continue;
+                    for (let hb = 0; hb < state.totalHalfBeats; hb++) {
+                        if (rowData[hb] > 0 && selectedNotes.has(noteKey(p, hb))) valid.add(noteKey(p, hb));
+                    }
+                }
+                selectedNotes = valid;
+                if (state.mode === 'piano') refreshPickedStyles();
                 resetTapeUI();
                 generateBtn.disabled = false;
             }
@@ -754,9 +867,15 @@
 
                 emptyHint.style.display = 'none';
                 selectedCell = null;
+                if (!rowsContainer.dataset.boxBound) {
+                    rowsContainer.addEventListener('mousedown', onRowsMouseDown);
+                    rowsContainer.dataset.boxBound = '1';
+                }
+                ensureSelectionRect();
             }
 
             function onCellClick(e) {
+                if (suppressCellClick) { suppressCellClick = false; return; }
                 const cell = e.currentTarget;
                 const pitchIdx = parseInt(cell.dataset.pitch);
                 let hb = parseInt(cell.dataset.hb);
@@ -765,51 +884,35 @@
                 if (val === -1) {
                     while (hb > 0 && state.data[pitchIdx][hb] === -1) hb--;
                 }
+                if (state.data[pitchIdx][hb] > 0) return;
 
-                const currentVal = state.data[pitchIdx][hb];
-
-                if (selectedCell) selectedCell.classList.remove('active');
-                const startCell = getCellElement(pitchIdx, hb);
-                if (startCell) {
-                    startCell.classList.add('active');
-                    selectedCell = startCell;
-                }
-
-                let newVal;
-                if (currentVal === 0) newVal = 8;
-                else if (currentVal === 8) newVal = 4;
-                else if (currentVal === 4) newVal = 2;
-                else if (currentVal === 2) newVal = 1;
-                else newVal = 0;
-
-                const maxSpace = state.totalHalfBeats - hb;
-                if (newVal > 0 && newVal > maxSpace) {
-                    showToast(t('noSpace', { n: newVal / 2 }), true);
+                const maxSpace = Math.min(2 * state.halfBeatsPerMeasure, state.totalHalfBeats - hb);
+                let newVal = lastNoteDuration;
+                if (newVal > maxSpace) newVal = maxSpace >= 1 ? maxSpace : 0;
+                if (newVal <= 0) {
+                    showToast(t('noSpace', { n: lastNoteDuration / 2 }), true);
                     return;
                 }
 
                 pushHistory();
-                clearNoteAt(pitchIdx, hb);
-                if (newVal > 0) {
-                    state.data[pitchIdx][hb] = newVal;
-                    for (let i = 1; i < newVal; i++) {
-                        state.data[pitchIdx][hb + i] = -1;
-                    }
+                state.data[pitchIdx][hb] = newVal;
+                for (let i = 1; i < newVal; i++) {
+                    state.data[pitchIdx][hb + i] = -1;
                 }
+
+                state.activePitch = pitchIdx;
+                state.activeHalfBeat = hb;
+                state.activeDuration = newVal;
+                selectedCell = null;
 
                 renderRow(pitchIdx);
                 resetTapeUI();
                 generateBtn.disabled = false;
 
-                state.activePitch = pitchIdx;
-                state.activeHalfBeat = hb;
-                state.activeDuration = newVal;
-
                 const pitchName = pitchList[pitchIdx].name;
                 const measureIdx = Math.floor(hb / state.halfBeatsPerMeasure) + 1;
                 const beatInMeasure = (hb % state.halfBeatsPerMeasure) / 2 + 1;
-                const durText = newVal === 0 ? t('durEmpty') : (newVal === 8 ? t('durWhole') : newVal === 4 ? t('durHalf') : newVal === 2 ? t('durQuarter') : t('durEighth'));
-                updateStatus(t('statusCell', { m: measureIdx, b: beatInMeasure, p: pitchName, d: durText }));
+                updateStatus(t('statusCell', { m: measureIdx, b: beatInMeasure, p: pitchName, d: durLabel(newVal) }));
             }
 
             function clearNoteAt(pitchIdx, startHb) {
@@ -830,6 +933,422 @@
                 }
             }
 
+            function durLabel(v) {
+                if (v === 8) return t('durWhole');
+                if (v === 4) return t('durHalf');
+                if (v === 2) return t('durQuarter');
+                if (v === 1) return t('durEighth');
+                return t('durBeats', { n: (v / 2) });
+            }
+
+            function noteKey(pitchIdx, hb) { return pitchIdx + ':' + hb; }
+
+            function collectOccupiedExcluding(excludeKeys) {
+                const occupied = new Set();
+                for (let p = 0; p < pitchList.length; p++) {
+                    for (let hb = 0; hb < state.totalHalfBeats; hb++) {
+                        const v = state.data[p][hb];
+                        if (!(v > 0) || (excludeKeys && excludeKeys.has(noteKey(p, hb)))) continue;
+                        for (let i = 0; i < v; i++) occupied.add(noteKey(p, hb + i));
+                    }
+                }
+                return occupied;
+            }
+
+            function canPlaceNoteAt(p, hb, dur, occupied, proposed) {
+                if (p < 0 || p >= pitchList.length || hb < 0 || dur < 1 || hb + dur > state.totalHalfBeats) return false;
+                for (let i = 0; i < dur; i++) {
+                    const k = noteKey(p, hb + i);
+                    if (occupied.has(k) || (proposed && proposed.has(k))) return false;
+                }
+                return true;
+            }
+
+            function refreshPickedStyles() {
+                const bars = rowsContainer.querySelectorAll('.note-bar');
+                for (let i = 0; i < bars.length; i++) {
+                    const bar = bars[i];
+                    const k = noteKey(parseInt(bar.dataset.pitch), parseInt(bar.dataset.hb));
+                    bar.classList.toggle('picked', selectedNotes.has(k));
+                }
+            }
+
+            function clearSelection() {
+                selectedNotes.clear();
+                refreshPickedStyles();
+            }
+
+            function onNoteContextMenu(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                const bar = e.currentTarget;
+                const pitchIdx = parseInt(bar.dataset.pitch);
+                const hb = parseInt(bar.dataset.hb);
+                if (state.data[pitchIdx][hb] <= 0) return;
+                const k = noteKey(pitchIdx, hb);
+                // 右键已被选中的音符且为多选 -> 批量删除
+                if (selectedNotes.size > 1 && selectedNotes.has(k)) {
+                    const keys = Array.from(selectedNotes);
+                    let cnt = 0;
+                    pushHistory();
+                    for (let i = 0; i < keys.length; i++) {
+                        const parts = keys[i].split(':');
+                        const p = parseInt(parts[0]), h = parseInt(parts[1]);
+                        if (state.data[p] && state.data[p][h] > 0) { clearNoteAt(p, h); cnt++; }
+                    }
+                    selectedNotes.clear();
+                    for (let p = 0; p < pitchList.length; p++) renderRow(p);
+                    resetTapeUI();
+                    generateBtn.disabled = false;
+                    state.activePitch = null;
+                    state.activeHalfBeat = null;
+                    state.activeDuration = 0;
+                    updateStatus(t('notesDeleted', { n: cnt }));
+                    return;
+                }
+                pushHistory();
+                clearNoteAt(pitchIdx, hb);
+                selectedNotes.delete(k);
+                renderRow(pitchIdx);
+                resetTapeUI();
+                generateBtn.disabled = false;
+                state.activePitch = null;
+                state.activeHalfBeat = null;
+                state.activeDuration = 0;
+                updateStatus(t('noteDeleted'));
+            }
+
+            function onHandleMouseDown(e) {
+                if (e.button !== 0) return; // right-click on the tail still deletes the note
+                e.preventDefault();
+                e.stopPropagation();
+                const handle = e.currentTarget;
+                const bar = handle.parentElement;
+                const pitchIdx = parseInt(bar.dataset.pitch);
+                const hb = parseInt(bar.dataset.hb);
+                const origDur = state.data[pitchIdx][hb];
+                if (!(origDur > 0)) return;
+                const startCell = getCellElement(pitchIdx, hb);
+                const stride = (startCell && typeof startCell.offsetWidth === 'number' && startCell.offsetWidth > 0)
+                    ? startCell.offsetWidth : 25;
+                const origWidthPx = (typeof bar.offsetWidth === 'number' && bar.offsetWidth > 0)
+                    ? bar.offsetWidth : origDur * stride;
+                // 若拖动的尾部属于已选中的多音符组，则整组一起调长（设为相同长度）
+                let groupKeys = null;
+                if (selectedNotes.size > 1 && selectedNotes.has(noteKey(pitchIdx, hb))) {
+                    groupKeys = Array.from(selectedNotes).filter(function(k) {
+                        const pp = parseInt(k.split(':')[0]), hh = parseInt(k.split(':')[1]);
+                        return state.data[pp] && state.data[pp][hh] > 0;
+                    });
+                }
+                resizeState = { pitchIdx: pitchIdx, startHb: hb, origDur: origDur,
+                    startX: e.clientX, stride: stride, origWidthPx: origWidthPx,
+                    snapDur: origDur, barEl: bar, groupKeys: groupKeys };
+                state.activePitch = pitchIdx;
+                state.activeHalfBeat = hb;
+                state.activeDuration = origDur;
+                document.addEventListener('mousemove', onResizeMove);
+                document.addEventListener('mouseup', onResizeUp);
+            }
+
+            function onResizeMove(e) {
+                if (!resizeState) return;
+                const rs = resizeState;
+                const dx = e.clientX - rs.startX;
+                let contPx = rs.origWidthPx + dx;
+                const maxHB = Math.min(2 * state.halfBeatsPerMeasure, state.totalHalfBeats - rs.startHb);
+                const minPx = rs.stride;
+                const maxPx = maxHB * rs.stride;
+                if (contPx < minPx) contPx = minPx;
+                if (contPx > maxPx) contPx = maxPx;
+                // 拖动中向最近的半拍竖线磁吸，增强落点反馈（45% 强度，仍保留连续跟随）
+                const nearestPx = Math.round(contPx / rs.stride) * rs.stride;
+                const displayPx = contPx + (nearestPx - contPx) * 0.45;
+                let snap = Math.round(displayPx / rs.stride);
+                if (snap < 1) snap = 1;
+                if (snap > maxHB) snap = maxHB;
+                rs.snapDur = snap;
+                if (rs.barEl) rs.barEl.style.width = displayPx + 'px';
+            }
+
+            function onResizeUp(e) {
+                document.removeEventListener('mousemove', onResizeMove);
+                document.removeEventListener('mouseup', onResizeUp);
+                if (!resizeState) return;
+                const rs = resizeState;
+                resizeState = null;
+                const finalDur = rs.snapDur || rs.origDur;
+                if (finalDur === rs.origDur) {
+                    renderRow(rs.pitchIdx);
+                    return;
+                }
+                if (rs.groupKeys && rs.groupKeys.length > 1) {
+                    // 整组设为相同长度；任一音符会重叠时整体取消，避免覆盖已有音符
+                    const allKeys = rs.groupKeys.slice();
+                    const exclude = new Set(allKeys);
+                    const occupied = collectOccupiedExcluding(exclude);
+                    const proposed = new Set();
+                    const plans = [];
+                    for (let g = 0; g < allKeys.length; g++) {
+                        const parts = allKeys[g].split(':');
+                        const p = parseInt(parts[0]), h = parseInt(parts[1]);
+                        if (!state.data[p] || !(state.data[p][h] > 0)) continue;
+                        const maxHB = Math.min(2 * state.halfBeatsPerMeasure, state.totalHalfBeats - h);
+                        const d = Math.max(1, Math.min(finalDur, maxHB));
+                        if (!canPlaceNoteAt(p, h, d, occupied, proposed)) {
+                            for (let q = 0; q < pitchList.length; q++) renderRow(q);
+                            showToast(t('resizeConflict'), true);
+                            return;
+                        }
+                        for (let i = 0; i < d; i++) proposed.add(noteKey(p, h + i));
+                        plans.push({ p: p, h: h, d: d });
+                    }
+                    pushHistory();
+                    for (let g = 0; g < allKeys.length; g++) {
+                        const parts = allKeys[g].split(':');
+                        clearNoteAt(parseInt(parts[0]), parseInt(parts[1]));
+                    }
+                    let cnt = 0;
+                    const newKeys = new Set();
+                    for (let g = 0; g < plans.length; g++) {
+                        const plan = plans[g];
+                        state.data[plan.p][plan.h] = plan.d;
+                        for (let i = 1; i < plan.d; i++) state.data[plan.p][plan.h + i] = -1;
+                        newKeys.add(noteKey(plan.p, plan.h));
+                        cnt++;
+                    }
+                    selectedNotes = newKeys;
+                    for (let p = 0; p < pitchList.length; p++) renderRow(p);
+                    refreshPickedStyles();
+                    lastNoteDuration = finalDur;
+                    state.activeDuration = finalDur;
+                    resetTapeUI();
+                    generateBtn.disabled = false;
+                    updateStatus(t('notesResized', { n: cnt }));
+                    return;
+                }
+                const occupied = collectOccupiedExcluding(new Set([noteKey(rs.pitchIdx, rs.startHb)]));
+                if (!canPlaceNoteAt(rs.pitchIdx, rs.startHb, finalDur, occupied, null)) {
+                    renderRow(rs.pitchIdx);
+                    showToast(t('resizeConflict'), true);
+                    return;
+                }
+                pushHistory();
+                clearNoteAt(rs.pitchIdx, rs.startHb);
+                state.data[rs.pitchIdx][rs.startHb] = finalDur;
+                for (let i = 1; i < finalDur; i++) {
+                    state.data[rs.pitchIdx][rs.startHb + i] = -1;
+                }
+                lastNoteDuration = finalDur;
+                state.activeDuration = finalDur;
+                renderRow(rs.pitchIdx);
+                resetTapeUI();
+                generateBtn.disabled = false;
+                updateStatus(t('noteResized', { d: durLabel(finalDur) }));
+            }
+
+            // ===== whole-note drag (up/down = pitch, left/right = time) =====
+            function onBarMouseDown(e) {
+                if (e.button !== 0) return; // only left button moves notes; right = delete
+                e.preventDefault();
+                e.stopPropagation();
+                const bar = e.currentTarget;
+                const pitchIdx = parseInt(bar.dataset.pitch);
+                const hb = parseInt(bar.dataset.hb);
+                const k = noteKey(pitchIdx, hb);
+                if (!(state.data[pitchIdx][hb] > 0)) return;
+
+                // 若该音符已被选中且为多选，则整组一起移动；否则重置为单选
+                let keys;
+                if (selectedNotes.size > 1 && selectedNotes.has(k)) {
+                    keys = Array.from(selectedNotes);
+                } else {
+                    selectedNotes = new Set([k]);
+                    keys = [k];
+                    refreshPickedStyles();
+                }
+                const startCell = getCellElement(pitchIdx, hb);
+                const stride = (startCell && typeof startCell.offsetWidth === 'number' && startCell.offsetWidth > 0)
+                    ? startCell.offsetWidth : 25;
+                const rowH = 28;
+                const notes = [];
+                for (let i = 0; i < keys.length; i++) {
+                    const parts = keys[i].split(':');
+                    const p = parseInt(parts[0]), h = parseInt(parts[1]);
+                    if (state.data[p] && state.data[p][h] > 0) {
+                        notes.push({ p: p, hb: h, dur: state.data[p][h], barEl: null });
+                    }
+                }
+                // 找到每个音符对应的 bar 元素用于预览
+                const bars = rowsContainer.querySelectorAll('.note-bar');
+                for (let i = 0; i < notes.length; i++) {
+                    for (let j = 0; j < bars.length; j++) {
+                        if (parseInt(bars[j].dataset.pitch) === notes[i].p && parseInt(bars[j].dataset.hb) === notes[i].hb) {
+                            notes[i].barEl = bars[j];
+                            bars[j].classList.add('dragging');
+                            break;
+                        }
+                    }
+                }
+                moveState = { startX: e.clientX, startY: e.clientY, stride: stride, rowH: rowH,
+                    notes: notes, dPitch: 0, dHb: 0, pushed: false };
+                document.addEventListener('mousemove', onBarDragMove);
+                document.addEventListener('mouseup', onBarDragUp);
+            }
+
+            function onBarDragMove(e) {
+                if (!moveState) return;
+                const ms = moveState;
+                const dhb = Math.round((e.clientX - ms.startX) / ms.stride);
+                const dp = Math.round((e.clientY - ms.startY) / ms.rowH);
+                ms.dHb = dhb;
+                ms.dPitch = dp;
+                // 视觉预览：translate 每个音符条
+                for (let i = 0; i < ms.notes.length; i++) {
+                    const n = ms.notes[i];
+                    if (n.barEl) n.barEl.style.transform = 'translate(' + (dhb * ms.stride) + 'px,' + (dp * ms.rowH) + 'px)';
+                }
+            }
+
+            function onBarDragUp(e) {
+                document.removeEventListener('mousemove', onBarDragMove);
+                document.removeEventListener('mouseup', onBarDragUp);
+                if (!moveState) return;
+                const ms = moveState;
+                moveState = null;
+                for (let i = 0; i < ms.notes.length; i++) {
+                    if (ms.notes[i].barEl) {
+                        ms.notes[i].barEl.style.transform = '';
+                        ms.notes[i].barEl.classList.remove('dragging');
+                    }
+                }
+                if (ms.dPitch === 0 && ms.dHb === 0) return;
+                if (!canMoveNotes(ms.notes, ms.dPitch, ms.dHb)) {
+                    updateStatus(t('noSpace', { n: 1 }), true);
+                    return;
+                }
+                pushHistory();
+                // 先清所有选中音符，再写到新位置
+                for (let i = 0; i < ms.notes.length; i++) clearNoteAt(ms.notes[i].p, ms.notes[i].hb);
+                const newKeys = new Set();
+                for (let i = 0; i < ms.notes.length; i++) {
+                    const n = ms.notes[i];
+                    const np = n.p + ms.dPitch, nh = n.hb + ms.dHb;
+                    state.data[np][nh] = n.dur;
+                    for (let j = 1; j < n.dur; j++) state.data[np][nh + j] = -1;
+                    newKeys.add(noteKey(np, nh));
+                }
+                selectedNotes = newKeys;
+                for (let p = 0; p < pitchList.length; p++) renderRow(p);
+                refreshPickedStyles();
+                resetTapeUI();
+                generateBtn.disabled = false;
+                state.activePitch = null;
+                state.activeHalfBeat = null;
+                state.activeDuration = 0;
+                updateStatus(t('notesMoved', { n: ms.notes.length }));
+            }
+
+            function canMoveNotes(notes, dPitch, dHb) {
+                // 检查每个音符移动后的范围：合法、且不与其他“不移动的音符”重叠
+                const occupied = {}; // key -> true，先放入所有不移动的音符
+                const movingSet = {};
+                for (let i = 0; i < notes.length; i++) movingSet[noteKey(notes[i].p, notes[i].hb)] = true;
+                for (let p = 0; p < pitchList.length; p++) {
+                    for (let hb = 0; hb < state.totalHalfBeats; hb++) {
+                        const v = state.data[p][hb];
+                        if (v > 0 && !movingSet[noteKey(p, hb)]) {
+                            for (let j = 0; j < v; j++) occupied[noteKey(p, hb + j)] = true;
+                        }
+                    }
+                }
+                for (let i = 0; i < notes.length; i++) {
+                    const n = notes[i];
+                    const np = n.p + dPitch, nh = n.hb + dHb;
+                    if (np < 0 || np >= pitchList.length) return false;
+                    if (nh < 0 || nh + n.dur > state.totalHalfBeats) return false;
+                    for (let j = 0; j < n.dur; j++) {
+                        if (occupied[noteKey(np, nh + j)]) return false;
+                    }
+                }
+                return true;
+            }
+
+            // ===== marquee (box) selection =====
+            function ensureSelectionRect() {
+                let rect = document.getElementById('selectionRect');
+                if (!rect) {
+                    rect = document.createElement('div');
+                    rect.id = 'selectionRect';
+                    rect.className = 'selection-rect';
+                    rowsContainer.appendChild(rect);
+                }
+                return rect;
+            }
+
+            function onRowsMouseDown(e) {
+                if (e.button !== 0) return;
+                if (e.target.closest && e.target.closest('.note-bar')) return; // bar has its own handler
+                const rect = ensureSelectionRect();
+                const cr = rowsContainer.getBoundingClientRect();
+                boxState = { startX: e.clientX - cr.left, startY: e.clientY - cr.top,
+                    curX: e.clientX - cr.left, curY: e.clientY - cr.top, additive: e.shiftKey, rect: rect };
+                document.addEventListener('mousemove', onBoxMove);
+                document.addEventListener('mouseup', onBoxUp);
+            }
+
+            function onBoxMove(e) {
+                if (!boxState) return;
+                const cr = rowsContainer.getBoundingClientRect();
+                boxState.curX = e.clientX - cr.left;
+                boxState.curY = e.clientY - cr.top;
+                const left = Math.min(boxState.startX, boxState.curX);
+                const top = Math.min(boxState.startY, boxState.curY);
+                const w = Math.abs(boxState.curX - boxState.startX);
+                const h = Math.abs(boxState.curY - boxState.startY);
+                boxState.rect.style.display = 'block';
+                boxState.rect.style.left = left + 'px';
+                boxState.rect.style.top = top + 'px';
+                boxState.rect.style.width = w + 'px';
+                boxState.rect.style.height = h + 'px';
+            }
+
+            function onBoxUp(e) {
+                document.removeEventListener('mousemove', onBoxMove);
+                document.removeEventListener('mouseup', onBoxUp);
+                if (!boxState) return;
+                const bs = boxState;
+                boxState = null;
+                bs.rect.style.display = 'none';
+                const left = Math.min(bs.startX, bs.curX);
+                const top = Math.min(bs.startY, bs.curY);
+                const w = Math.abs(bs.curX - bs.startX);
+                const h = Math.abs(bs.curY - bs.startY);
+                if (w < 4 && h < 4) {
+                    if (!bs.additive) clearSelection();
+                    return;
+                }
+                suppressCellClick = true; // 框选拖拽结束，阻止随后的 click 放置音符
+                if (!bs.additive) selectedNotes.clear();
+                const bars = rowsContainer.querySelectorAll('.note-bar');
+                for (let i = 0; i < bars.length; i++) {
+                    const bar = bars[i];
+                    // bar 相对 rowsContainer 的位置 = 行偏移 + bar.offsetLeft
+                    const row = bar.parentElement;
+                    const rowTop = row ? row.offsetTop : 0;
+                    const bx = (typeof bar.offsetLeft === 'number' ? bar.offsetLeft : 0);
+                    const by = rowTop + 3;
+                    const bw = (typeof bar.offsetWidth === 'number' ? bar.offsetWidth : 0);
+                    const bh = 22;
+                    // 矩形相交判定
+                    if (bx < left + w && bx + bw > left && by < top + h && by + bh > top) {
+                        selectedNotes.add(noteKey(parseInt(bar.dataset.pitch), parseInt(bar.dataset.hb)));
+                    }
+                }
+                refreshPickedStyles();
+                if (selectedNotes.size > 0) updateStatus(t('notesSelected', { n: selectedNotes.size }));
+            }
+
             function getCellElement(pitchIdx, hb) {
                 const row = rowsContainer.children[pitchIdx];
                 return row ? row.children[hb] : null;
@@ -840,26 +1359,56 @@
                 if (!row) return;
                 const rowData = state.data[pitchIdx];
 
-                for (let hb = 0; hb < state.totalHalfBeats; hb++) {
-                    const cell = row.children[hb];
-                    cell.classList.remove('filled', 'extension');
-                    const oldDot = cell.querySelector('.note-dot');
-                    if (oldDot) oldDot.remove();
-
-                    const val = rowData[hb];
-                    if (val > 0) {
-                        cell.classList.add('filled');
-                        const dot = document.createElement('span');
-                        dot.className = 'note-dot';
-                        cell.appendChild(dot);
-                    } else if (val === -1) {
-                        cell.classList.add('extension');
-                    }
+                const oldBars = row.querySelectorAll('.note-bar');
+                if (oldBars && oldBars.length) {
+                    for (let k = 0; k < oldBars.length; k++) oldBars[k].remove();
                 }
 
-                if (state.activePitch === pitchIdx && state.activeHalfBeat !== null) {
-                    const cell = getCellElement(pitchIdx, state.activeHalfBeat);
-                    if (cell) cell.classList.add('active');
+                const cells = [];
+                for (let hb = 0; hb < state.totalHalfBeats; hb++) {
+                    const cell = row.children[hb];
+                    cell.classList.remove('filled', 'extension', 'active');
+                    cells.push(cell);
+                }
+
+                for (let hb = 0; hb < state.totalHalfBeats; hb++) {
+                    const val = rowData[hb];
+                    if (val <= 0) continue;
+                    const startCell = cells[hb];
+                    let left = hb * 25;
+                    let width = val * 25;
+                    if (startCell && typeof startCell.offsetLeft === 'number') {
+                        left = startCell.offsetLeft;
+                        const endIdx = Math.min(hb + val, state.totalHalfBeats);
+                        const endCell = cells[endIdx];
+                        if (endCell && typeof endCell.offsetLeft === 'number') {
+                            width = endCell.offsetLeft - left;
+                        } else if (typeof row.offsetWidth === 'number' && row.offsetWidth > 0) {
+                            width = (endIdx >= state.totalHalfBeats ? row.offsetWidth : endIdx * 25) - left;
+                        }
+                    }
+                    const bar = document.createElement('div');
+                    const picked = selectedNotes.has(noteKey(pitchIdx, hb));
+                    bar.className = 'note-bar' + ((state.activePitch === pitchIdx && state.activeHalfBeat === hb) ? ' selected' : '') + (picked ? ' picked' : '');
+                    bar.dataset.pitch = pitchIdx;
+                    bar.dataset.hb = hb;
+                    bar.style.left = left + 'px';
+                    bar.style.width = Math.max(width - 1, 14) + 'px';
+                    bar.addEventListener('contextmenu', onNoteContextMenu);
+                    bar.addEventListener('mousedown', onBarMouseDown);
+
+                    const head = document.createElement('span');
+                    head.className = 'note-head';
+                    bar.appendChild(head);
+                    const body = document.createElement('span');
+                    body.className = 'note-body';
+                    bar.appendChild(body);
+                    const handle = document.createElement('span');
+                    handle.className = 'note-handle';
+                    handle.addEventListener('mousedown', onHandleMouseDown);
+                    bar.appendChild(handle);
+
+                    row.appendChild(bar);
                 }
             }
 
@@ -1305,6 +1854,11 @@
                 return true;
             }
 
+            function syncOverlaySize(cssWidth, cssHeight) {
+                playOverlay.style.width = cssWidth + 'px';
+                playOverlay.style.height = cssHeight + 'px';
+            }
+
             function generateTape(notes) {
                 const topMargin = 34;
                 const bottomMargin = 10;
@@ -1428,7 +1982,22 @@
                 for (let r = 0; r < totalPitchRows; r++) {
                     const y = topMargin + r * rowHeight;
                     const p = pitchList[r];
-                    ctx.fillText(p.simple, leftMargin - 8, y);
+                    const tx = leftMargin - 8;
+                    ctx.fillText(p.simple, tx, y);
+                    // 八度点用 canvas 精确绘制：高八度在数字头顶，低八度在下方，与简谱记号一致
+                    const od = p.octaveDiff || 0;
+                    if (od !== 0) {
+                        const dotX = tx - 3;
+                        const dir = od > 0 ? -1 : 1;
+                        const cnt = Math.min(Math.abs(od), 3);
+                        ctx.beginPath();
+                        for (let k = 0; k < cnt; k++) {
+                            const dy = y + dir * (7 + k * 3.2);
+                            ctx.moveTo(dotX + 1.15, dy);
+                            ctx.arc(dotX, dy, 1.15, 0, Math.PI * 2);
+                        }
+                        ctx.fill();
+                    }
                 }
 
                 tapeEmptyHint.style.display = 'none';
@@ -1438,6 +2007,20 @@
 
                 downloadBtn.disabled = false;
                 generateBtn.disabled = true;
+
+                // save data + geometry for playback preview
+                playNotes = notes.map(function(n) {
+                    return { pitchIdx: n.pitchIdx, hb: n.hb, duration: n.duration || 1 };
+                });
+                tapeGeom = { leftMargin: leftMargin, halfBeatWidth: halfBeatWidth, topMargin: topMargin, rowHeight: rowHeight };
+                startHalfBeat = 0;
+                startMark.style.display = 'none';
+                resetPlayhead();
+                playOverlay.classList.remove('disabled');
+                playBtn.disabled = false;
+                stopBtn.disabled = true;
+                updatePlayPos(0, false);
+                syncOverlaySize(cssWidth, cssHeight);
 
                 const dprNote = dpr === 1 ? t('dprNote') : '';
                 previewMeta.textContent = t('previewMeta', { m: state.totalMeasures, ts: state.timeSig, w: Math.floor(cssWidth), d: dprNote });
@@ -1450,6 +2033,7 @@
                 }
                 pushHistory();
                 state.data = pitchList.map(() => new Array(state.totalHalfBeats).fill(0));
+                selectedNotes.clear();
 
                 if (state.mode === 'piano') {
                     for (let i = 0; i < pitchList.length; i++) {
@@ -1489,6 +2073,209 @@
                 updateStatus(t('tapeCleared'));
             });
 
+            /* ===== music-box playback engine ===== */
+            function ensureAudioContext() {
+                if (audioCtx) {
+                    if (audioCtx.state === 'suspended' && audioCtx.resume) audioCtx.resume();
+                    return audioCtx;
+                }
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (!AC) return null;
+                audioCtx = new AC();
+                return audioCtx;
+            }
+
+            // Map a pitch name like "C4" / "A#5" to frequency (Hz). A4 = 440Hz.
+            function pitchNameToFreq(name) {
+                if (!name) return null;
+                const m = /^([A-G])(#?)(\d)$/.exec(name);
+                if (!m) return null;
+                const semitoneMap = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+                const midi = (parseInt(m[3], 10) + 1) * 12 + semitoneMap[m[1]] + (m[2] ? 1 : 0);
+                return 440 * Math.pow(2, (midi - 69) / 12);
+            }
+
+            // Synthesize a music-box tone: sine fundamental + a few decaying partials.
+            function scheduleNote(ctx, freq, when, durSec) {
+                const master = ctx.createGain();
+                master.connect(ctx.destination);
+                const peak = 0.22;
+                const tail = Math.max(1.1, Math.min(2.6, durSec + 1.2));
+                master.gain.setValueAtTime(0.0001, when);
+                master.gain.exponentialRampToValueAtTime(peak, when + 0.006);
+                master.gain.exponentialRampToValueAtTime(0.0001, when + tail);
+                const partials = [
+                    { ratio: 1, gain: 1.0 },
+                    { ratio: 2, gain: 0.28 },
+                    { ratio: 3, gain: 0.10 },
+                    { ratio: 4.2, gain: 0.04 }
+                ];
+                partials.forEach(function(p) {
+                    const osc = ctx.createOscillator();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq * p.ratio, when);
+                    const g = ctx.createGain();
+                    g.gain.setValueAtTime(p.gain, when);
+                    osc.connect(g);
+                    g.connect(master);
+                    osc.start(when);
+                    osc.stop(when + tail + 0.05);
+                    scheduledOscs.push(osc);
+                });
+            }
+
+            function hbToMeasureBeat(hb) {
+                const m = Math.floor(hb / state.halfBeatsPerMeasure) + 1;
+                const b = Math.floor((hb % state.halfBeatsPerMeasure) / 2) + 1;
+                return { m: m, b: b };
+            }
+
+            function updatePlayPos(hb, playing) {
+                const mb = hbToMeasureBeat(hb);
+                if (playing) {
+                    playPos.textContent = t('playPosPlaying', { m: mb.m, b: mb.b });
+                } else if (startHalfBeat > 0 || playNotes.length) {
+                    playPos.textContent = t('playPosSelected', { m: mb.m, b: mb.b });
+                } else {
+                    playPos.textContent = t('playPosIdle');
+                }
+            }
+
+            function resetPlayhead() {
+                playhead.style.display = 'none';
+                noteFlash.style.display = 'none';
+            }
+
+            function stopPlayback(silent) {
+                if (playTimer) { clearTimeout(playTimer); playTimer = null; }
+                if (playRaf) { cancelAnimationFrame(playRaf); playRaf = null; }
+                scheduledOscs.forEach(function(o) { try { o.stop(); } catch (e) {} });
+                scheduledOscs = [];
+                isPlaying = false;
+                resetPlayhead();
+                if (playBtn) playBtn.disabled = !tapeReady;
+                if (stopBtn) stopBtn.disabled = true;
+                if (!silent) {
+                    updateStatus(t('playStopped'));
+                    updatePlayPos(startHalfBeat, false);
+                }
+            }
+
+            function animatePlayhead(startCtxTime, startHb, secPerHalfBeat, endHb) {
+                if (!isPlaying || !audioCtx) return;
+                const elapsed = audioCtx.currentTime - startCtxTime;
+                const curHb = startHb + elapsed / secPerHalfBeat;
+                if (curHb >= endHb) {
+                    stopPlayback(true);
+                    playhead.style.display = 'none';
+                    noteFlash.style.display = 'none';
+                    updateStatus(t('playEnded'));
+                    updatePlayPos(endHb > 0 ? endHb - 0.001 : 0, false);
+                    return;
+                }
+                if (tapeGeom) {
+                    const x = tapeGeom.leftMargin + curHb * tapeGeom.halfBeatWidth;
+                    playhead.style.left = x + 'px';
+                    playhead.style.display = 'block';
+                    // flash the note closest to current position (within this half-beat)
+                    let hit = null;
+                    for (let i = 0; i < playNotes.length; i++) {
+                        const n = playNotes[i];
+                        if (n.hb >= startHb && n.hb <= curHb && curHb - n.hb < 1 && n.pitchIdx >= 0 && n.pitchIdx < pitchList.length) {
+                            hit = n; break;
+                        }
+                    }
+                    if (hit) {
+                        const nx = tapeGeom.leftMargin + hit.hb * tapeGeom.halfBeatWidth;
+                        const ny = tapeGeom.topMargin + hit.pitchIdx * tapeGeom.rowHeight;
+                        const size = Math.max(8, tapeGeom.halfBeatWidth * 1.6);
+                        noteFlash.style.width = size + 'px';
+                        noteFlash.style.height = size + 'px';
+                        noteFlash.style.left = (nx - size / 2) + 'px';
+                        noteFlash.style.top = (ny - size / 2) + 'px';
+                        noteFlash.style.display = 'block';
+                    } else {
+                        noteFlash.style.display = 'none';
+                    }
+                }
+                updatePlayPos(curHb, true);
+                playRaf = requestAnimationFrame(function() {
+                    animatePlayhead(startCtxTime, startHb, secPerHalfBeat, endHb);
+                });
+            }
+
+            function beginPlayback() {
+                if (!tapeReady || !tapeGeom) {
+                    showToast(t('playNeedGen'), true);
+                    return;
+                }
+                const eligible = playNotes.filter(function(n) { return n.hb >= startHalfBeat; });
+                if (eligible.length === 0) {
+                    showToast(t('playNoNotes'), true);
+                    return;
+                }
+                const ctx = ensureAudioContext();
+                if (!ctx) {
+                    showToast(t('playAudioFail'), true);
+                    return;
+                }
+                const bpm = Math.max(40, Math.min(240, parseInt(playBpm.value, 10) || state.bpm || 80));
+                const secPerBeat = 60 / bpm;
+                const secPerHalfBeat = secPerBeat / 2;
+                const t0 = ctx.currentTime + 0.08;
+                const endHb = Math.max.apply(null, eligible.map(function(n) { return n.hb + (n.duration || 1); }));
+
+                eligible.forEach(function(n) {
+                    const p = pitchList[n.pitchIdx];
+                    if (!p) return;
+                    const freq = pitchNameToFreq(p.name);
+                    if (!freq) return;
+                    const when = t0 + (n.hb - startHalfBeat) * secPerHalfBeat;
+                    scheduleNote(ctx, freq, when, (n.duration || 1) * secPerHalfBeat);
+                });
+
+                isPlaying = true;
+                playBtn.disabled = true;
+                stopBtn.disabled = false;
+                const mb = hbToMeasureBeat(startHalfBeat);
+                updateStatus(t('playStart', { m: mb.m, b: mb.b }));
+                animatePlayhead(t0, startHalfBeat, secPerHalfBeat, endHb + 1);
+            }
+
+            function setStartFromClick(clientX) {
+                if (!tapeReady || !tapeGeom) return;
+                const rect = tapeCanvas.getBoundingClientRect();
+                const cssX = (clientX - rect.left) * (parseFloat(tapeCanvas.style.width) / (rect.width || 1));
+                const hbRaw = (cssX - tapeGeom.leftMargin) / tapeGeom.halfBeatWidth;
+                // snap to beat (2 half-beats) and clamp to the last selectable beat
+                let hb = Math.floor(hbRaw / 2) * 2;
+                if (hb < 0) hb = 0;
+                const maxHb = Math.max(0, state.totalHalfBeats - 2);
+                if (hb > maxHb) hb = maxHb;
+                startHalfBeat = hb;
+                const x = tapeGeom.leftMargin + hb * tapeGeom.halfBeatWidth;
+                startMark.style.left = x + 'px';
+                startMark.style.display = 'block';
+                updatePlayPos(hb, false);
+            }
+
+            // attach playback events
+            playBtn.addEventListener('click', beginPlayback);
+            stopBtn.addEventListener('click', function() { stopPlayback(false); });
+            playBpm.addEventListener('change', function() {
+                let v = parseInt(playBpm.value, 10);
+                if (isNaN(v) || v < 40 || v > 240) {
+                    v = Math.max(40, Math.min(240, state.bpm || 80));
+                    playBpm.value = v;
+                    showToast(t('playBpmRange'), true);
+                }
+            });
+            playOverlay.addEventListener('click', function(e) {
+                if (!tapeReady) return;
+                if (isPlaying) stopPlayback(true);
+                setStartFromClick(e.clientX);
+            });
+
             function resetTapeUI() {
                 tapeReady = false;
                 tapeGenerated = false;
@@ -1497,6 +2284,15 @@
                 tapeEmptyHint.textContent = t('tapeEmpty');
                 previewMeta.textContent = '';
                 downloadBtn.disabled = true;
+                stopPlayback(true);
+                playNotes = [];
+                tapeGeom = null;
+                startHalfBeat = 0;
+                startMark.style.display = 'none';
+                playOverlay.classList.add('disabled');
+                playBtn.disabled = true;
+                stopBtn.disabled = true;
+                playPos.textContent = t('playPosIdle');
             }
 
             generateBtn.addEventListener('click', function() {
