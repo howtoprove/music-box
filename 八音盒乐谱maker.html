@@ -1868,25 +1868,35 @@
                 const totalHalfBeats = state.totalHalfBeats;
                 const totalPitchRows = pitchList.length;
 
-                let halfBeatWidth = 18;
-                const MAX_CSS_WIDTH = 14000;
-                const preferredWidth = leftMargin + totalHalfBeats * halfBeatWidth + 20;
-                if (preferredWidth > MAX_CSS_WIDTH) {
-                    halfBeatWidth = Math.max(7, Math.floor((MAX_CSS_WIDTH - leftMargin - 20) / totalHalfBeats));
+                // 保持 18px/半拍 的打孔刻度：先按 1x 尝试完整宽度，只有浏览器画布拒绝时才缩小。
+                // 不再为了塞进 14000px CSS 宽度而提前压缩长纸带。
+                const SAFE_CANVAS_SIDE = 16384;
+                const DESIRED_HALF_BEAT_WIDTH = 18;
+                const MIN_HALF_BEAT_WIDTH = 7;
+                let halfBeatWidth = DESIRED_HALF_BEAT_WIDTH;
+                let cssWidth = leftMargin + totalHalfBeats * halfBeatWidth + 20;
+                const cssHeight = topMargin + totalPitchRows * rowHeight + bottomMargin;
+
+                let dpr = window.devicePixelRatio || 1;
+                if (dpr > 2) dpr = 2;
+                const maxDprByWidth = Math.floor(SAFE_CANVAS_SIDE / cssWidth);
+                const maxDprByHeight = Math.floor(SAFE_CANVAS_SIDE / cssHeight);
+                if (maxDprByWidth >= 1) {
+                    dpr = Math.max(1, Math.min(dpr, maxDprByWidth, maxDprByHeight));
+                } else {
+                    // 长纸带先试 1x 全尺寸；Chromium/Edge 通常允许，Safari 等会拒绝并回退。
+                    dpr = 1;
+                    try {
+                        tapeCanvas.width = Math.floor(cssWidth);
+                        tapeCanvas.height = Math.floor(cssHeight);
+                    } catch (e) {}
+                    if (tapeCanvas.width !== Math.floor(cssWidth) || tapeCanvas.height !== Math.floor(cssHeight)) {
+                        halfBeatWidth = Math.max(MIN_HALF_BEAT_WIDTH, Math.floor((SAFE_CANVAS_SIDE - leftMargin - 20) / totalHalfBeats));
+                        cssWidth = leftMargin + totalHalfBeats * halfBeatWidth + 20;
+                    }
                 }
 
                 const holeRadius = Math.max(2.5, Math.min(4, halfBeatWidth * 0.24));
-
-                const cssWidth = leftMargin + totalHalfBeats * halfBeatWidth + 20;
-                const cssHeight = topMargin + totalPitchRows * rowHeight + bottomMargin;
-
-                const MAX_CANVAS_SIDE = 16000;
-                let dpr = window.devicePixelRatio || 1;
-                if (dpr > 2) dpr = 2;
-                const maxDprByWidth = Math.floor(MAX_CANVAS_SIDE / cssWidth);
-                const maxDprByHeight = Math.floor(MAX_CANVAS_SIDE / cssHeight);
-                dpr = Math.min(dpr, maxDprByWidth, maxDprByHeight);
-                if (dpr < 1) dpr = 1;
 
                 tapeCanvas.width = Math.floor(cssWidth * dpr);
                 tapeCanvas.height = Math.floor(cssHeight * dpr);
@@ -2329,7 +2339,7 @@
                 const W = tapeCanvas.width;
                 const H = tapeCanvas.height;
 
-                const MAX_SIDE = 16384;
+                const MAX_SIDE = 32767;
                 if (W > MAX_SIDE || H > MAX_SIDE) {
                     showToast(t('imgTooLarge', { w: W, h: H }), true);
                     return;
