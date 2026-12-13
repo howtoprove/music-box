@@ -35,6 +35,8 @@
         .start-card .highlight { color: #f5d76e; font-weight: 600; }
         .start-card .example { background: #1e1e2f; border-radius: 8px; padding: 12px 16px; font-family: 'Courier New', monospace; font-size: 13px; color: #ddd; margin: 8px 0 16px; line-height: 1.8; }
         .start-actions { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; margin-top: 24px; padding-top: 24px; border-top: 1px solid #444; }
+        .draft-banner { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 18px; padding: 12px 16px; background: rgba(125,211,252,0.08); border: 1px solid rgba(125,211,252,0.4); border-radius: 10px; }
+        .draft-text { flex: 1; min-width: 200px; font-size: 13px; color: #cbd5e1; }
 
         .editor-wrap { background: #2a2a3c; border-radius: 12px; padding: 18px 0 18px 18px; margin-bottom: 24px; overflow-x: auto; position: relative; }
         .editor-scroll { overflow-x: auto; padding-bottom: 8px; }
@@ -139,6 +141,7 @@
 </head>
 <body>
     <button class="lang-switch" id="langSwitch" type="button" aria-label="Switch language">EN</button>
+    <input type="file" id="projectFileInput" accept=".mbx,.json,application/json" style="display:none;">
     <div class="app">
         <div id="startScreen">
             <h1 data-i18n="appTitle">🎵 八音盒乐谱 maker</h1>
@@ -190,6 +193,13 @@
                     </div>
                     <button class="btn" id="enterBtn" data-i18n="enterBtn">进入编辑</button>
                     <button class="btn btn-outline" id="resetSettingsBtn" type="button" data-i18n="resetSettingsBtn">↺ 恢复默认设置</button>
+                    <button class="btn btn-outline" id="openProjectBtn" type="button" data-i18n="openProjectBtn">📂 打开工程</button>
+                </div>
+
+                <div class="draft-banner" id="draftBanner" style="display:none;">
+                    <span class="draft-text" id="draftText"></span>
+                    <button class="btn btn-sm" id="resumeDraftBtn" type="button" data-i18n="resumeDraftBtn">继续上次编辑</button>
+                    <button class="btn btn-outline btn-sm" id="discardDraftBtn" type="button" data-i18n="discardDraftBtn">忽略草稿</button>
                 </div>
 
                 <div style="margin-top: 16px;">
@@ -234,6 +244,8 @@
                     <button class="btn btn-outline btn-sm" id="redoBtn" disabled data-i18n="redoBtn">↷ 重做</button>
                     <button class="btn btn-outline btn-sm" id="clearNotesBtn" data-i18n="clearNotesBtn">清空当前音符</button>
                     <button class="btn btn-outline btn-sm" id="clearTapeBtn" data-i18n="clearTapeBtn">清空纸带</button>
+                    <button class="btn btn-outline btn-sm" id="saveProjectBtn" data-i18n="saveProjectBtn">💾 保存工程</button>
+                    <button class="btn btn-outline btn-sm" id="openProjectEditorBtn" data-i18n="openProjectEditorBtn">📂 打开工程</button>
                     <button class="btn" id="generateBtn" data-i18n="generateBtn">🎼 生成30音纸带谱</button>
                     <span class="status" id="statusText" data-i18n="ready">就绪</span>
                 </div>
@@ -365,7 +377,21 @@
                     playEnded: '播放结束',
                     playAudioFail: '浏览器不支持音频播放',
                     playBpmRange: 'BPM 需在 40~240 之间',
-                    downloaded: 'JPG 已开始下载'
+                    downloaded: 'JPG 已开始下载',
+                    openProjectBtn: '📂 打开工程',
+                    saveProjectBtn: '💾 保存工程',
+                    openProjectEditorBtn: '📂 打开工程',
+                    draftFound: '检测到上次未完成的草稿：{d}',
+                    resumeDraftBtn: '继续上次编辑',
+                    discardDraftBtn: '忽略草稿',
+                    projectSaved: '工程已保存为文件',
+                    projectLoaded: '工程已打开',
+                    draftRestored: '已恢复上次的草稿',
+                    draftDiscarded: '草稿已忽略并清除',
+                    projectInvalid: '文件格式不正确或已损坏，无法打开',
+                    projectLoadFail: '打开工程失败：',
+                    projectName: '八音盒乐谱_{ts}_{m}小节.mbx',
+                    projectDraftLabel: '{m} 小节 · {mode} · {d}'
                 },
                 en: {
                     docTitle: 'Music Box Score Maker · 30-Note Tape Score',
@@ -454,7 +480,21 @@
                     playEnded: 'Playback finished',
                     playAudioFail: 'Your browser does not support audio playback',
                     playBpmRange: 'BPM must be between 40 and 240',
-                    downloaded: 'JPG download started'
+                    downloaded: 'JPG download started',
+                    openProjectBtn: '📂 Open project',
+                    saveProjectBtn: '💾 Save project',
+                    openProjectEditorBtn: '📂 Open project',
+                    draftFound: 'Unfinished draft found: {d}',
+                    resumeDraftBtn: 'Resume last edit',
+                    discardDraftBtn: 'Discard draft',
+                    projectSaved: 'Project saved to a file',
+                    projectLoaded: 'Project opened',
+                    draftRestored: 'Last draft restored',
+                    draftDiscarded: 'Draft discarded and cleared',
+                    projectInvalid: 'Invalid or corrupted file — cannot open',
+                    projectLoadFail: 'Failed to open project: ',
+                    projectName: 'musicbox-score_{ts}_{m}measures.mbx',
+                    projectDraftLabel: '{m} measures · {mode} · {d}'
                 }
             };
 
@@ -527,6 +567,7 @@
                 } else {
                     tapeEmptyHint.textContent = t('tapeEmpty');
                 }
+                if (typeof refreshDraftBanner === 'function') refreshDraftBanner();
             }
 
             const langBtn = document.getElementById('langSwitch');
@@ -723,7 +764,275 @@
                 tapeEmptyHint.textContent = t('tapeEmpty');
                 previewMeta.textContent = '';
                 updateStatus(t('ready'));
+                saveDraft();
             });
+
+            // ===== 工程存档 / 自动草稿 =====
+            const DRAFT_KEY = 'musicbox_draft_v2';
+            const PROJECT_FORMAT = 'musicbox-project';
+            const PROJECT_VERSION = 2;
+
+            function snapshotProject() {
+                return {
+                    format: PROJECT_FORMAT,
+                    version: PROJECT_VERSION,
+                    savedAt: Date.now(),
+                    timeSig: state.timeSig,
+                    bpm: state.bpm,
+                    totalMeasures: state.totalMeasures,
+                    mode: state.mode,
+                    pitchRange: pitchList.map(function(p) { return p.name; }).reverse().join(','),
+                    lastNoteDuration: lastNoteDuration,
+                    data: JSON.parse(JSON.stringify(state.data)),
+                    jianpuData: JSON.parse(JSON.stringify(jianpuData))
+                };
+            }
+
+            function saveDraft() {
+                if (!state.mode) return;
+                try {
+                    localStorage.setItem(DRAFT_KEY, JSON.stringify(snapshotProject()));
+                } catch (e) {}
+            }
+
+            function clearDraft() {
+                try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+            }
+
+            function loadDraft() {
+                try {
+                    const raw = localStorage.getItem(DRAFT_KEY);
+                    if (!raw) return null;
+                    const proj = JSON.parse(raw);
+                    return validateProject(proj) ? proj : null;
+                } catch (e) {
+                    return null;
+                }
+            }
+
+            function validateProject(proj) {
+                if (!proj || typeof proj !== 'object') return false;
+                if (proj.format !== PROJECT_FORMAT) return false;
+                if (!proj.timeSig || !/^\d+\/\d+$/.test(proj.timeSig)) return false;
+                const m = parseInt(proj.totalMeasures);
+                if (!(m >= 1 && m <= 120)) return false;
+                if (proj.mode !== 'piano' && proj.mode !== 'jianpu') return false;
+                if (!Array.isArray(proj.data) || !Array.isArray(proj.jianpuData)) return false;
+                if (typeof proj.pitchRange !== 'string') return false;
+                return true;
+            }
+
+            function draftSummary(proj) {
+                const modeLabel = proj.mode === 'piano' ? t('optPiano') : t('optJianpu');
+                let date = '';
+                try {
+                    const d = new Date(proj.savedAt);
+                    if (!isNaN(d.getTime())) {
+                        date = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+                    }
+                } catch (e) {}
+                return t('projectDraftLabel', { m: proj.totalMeasures, mode: modeLabel, d: date });
+            }
+
+            function refreshDraftBanner() {
+                const banner = document.getElementById('draftBanner');
+                const draft = loadDraft();
+                if (draft) {
+                    document.getElementById('draftText').textContent = t('draftFound', { d: draftSummary(draft) });
+                    banner.style.display = 'flex';
+                } else {
+                    banner.style.display = 'none';
+                }
+            }
+
+            function enterEditorWithConfig(cfg) {
+                // cfg: { timeSig, bpm, measures, mode, pitchRange, data, jianpuData, lastNoteDuration }
+                const ts = cfg.timeSig;
+                const bpm = parseInt(cfg.bpm) || 80;
+                const measures = parseInt(cfg.measures);
+                const mode = cfg.mode;
+                const pl = parsePitchRange(cfg.pitchRange || DEFAULT_PITCH_RANGE);
+
+                if (measures < 1 || measures > 120 || pl.length === 0) {
+                    showToast(t('projectInvalid'), true);
+                    return false;
+                }
+                const tsParts = ts.split('/');
+                const beatsPerMeasure = parseInt(tsParts[0]);
+                const halfBeatsPerMeasure = beatsPerMeasure * 2;
+                const totalHalfBeats = halfBeatsPerMeasure * measures;
+                const needRows = pl.length;
+
+                let data;
+                if (Array.isArray(cfg.data) && cfg.data.length === needRows &&
+                    cfg.data.every(function(row) { return Array.isArray(row) && row.length === totalHalfBeats; })) {
+                    data = JSON.parse(JSON.stringify(cfg.data));
+                } else {
+                    data = pl.map(function() { return new Array(totalHalfBeats).fill(0); });
+                }
+
+                let jpData;
+                if (Array.isArray(cfg.jianpuData) && cfg.jianpuData.length === measures &&
+                    cfg.jianpuData.every(function(mv) { return Array.isArray(mv) && mv.length >= 1; })) {
+                    jpData = JSON.parse(JSON.stringify(cfg.jianpuData));
+                } else {
+                    jpData = [];
+                    for (let m = 0; m < measures; m++) jpData.push([createVoiceData()]);
+                }
+
+                pitchList = pl;
+                state.timeSig = ts;
+                state.bpm = bpm;
+                document.getElementById('playBpm').value = bpm;
+                state.totalMeasures = measures;
+                state.mode = mode;
+                state.beatsPerMeasure = beatsPerMeasure;
+                state.halfBeatsPerMeasure = halfBeatsPerMeasure;
+                state.totalHalfBeats = totalHalfBeats;
+                state.data = data;
+                state.activePitch = null;
+                state.activeHalfBeat = null;
+                state.activeDuration = 0;
+                jianpuData = jpData;
+                lastNoteDuration = parseInt(cfg.lastNoteDuration) || 8;
+                if (lastNoteDuration < 1 || lastNoteDuration > 2 * halfBeatsPerMeasure) {
+                    lastNoteDuration = 2 * halfBeatsPerMeasure;
+                }
+                tapeReady = false;
+                tapeGenerated = false;
+                undoStack = [];
+                redoStack = [];
+                selectedNotes.clear();
+                suppressCellClick = false;
+                updateUndoRedoButtons();
+
+                // 同步初始设置表单，便于返回后继续沿用
+                document.getElementById('startTimeSig').value = ts;
+                document.getElementById('startBpm').value = bpm;
+                document.getElementById('startMeasures').value = measures;
+                document.getElementById('startMode').value = mode;
+                document.getElementById('startPitchRange').value = cfg.pitchRange || DEFAULT_PITCH_RANGE;
+
+                startScreen.style.display = 'none';
+                editorScreen.style.display = 'block';
+
+                if (mode === 'piano') {
+                    pianoEditorWrap.style.display = 'block';
+                    jianpuPanel.style.display = 'none';
+                    modeHint.textContent = t('modeHintPiano');
+                    buildPianoEditor();
+                    renderAll();
+                    emptyHint.style.display = 'none';
+                } else {
+                    pianoEditorWrap.style.display = 'none';
+                    jianpuPanel.style.display = 'block';
+                    modeHint.textContent = t('modeHintJianpu');
+                    recalcOccupancy();
+                    rebuildJianpuGrid();
+                }
+
+                generateBtn.disabled = false;
+                downloadBtn.disabled = true;
+                tapeCanvas.style.display = 'none';
+                tapeEmptyHint.style.display = 'block';
+                tapeEmptyHint.textContent = t('tapeEmpty');
+                previewMeta.textContent = '';
+                updateStatus(t('ready'));
+                return true;
+            }
+
+            function openProjectFile(file) {
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = function(ev) {
+                    let proj;
+                    try {
+                        proj = JSON.parse(ev.target.result);
+                    } catch (e) {
+                        showToast(t('projectInvalid'), true);
+                        return;
+                    }
+                    if (!validateProject(proj)) {
+                        showToast(t('projectInvalid'), true);
+                        return;
+                    }
+                    const cfg = {
+                        timeSig: proj.timeSig,
+                        bpm: proj.bpm,
+                        measures: proj.totalMeasures,
+                        mode: proj.mode,
+                        pitchRange: proj.pitchRange,
+                        data: proj.data,
+                        jianpuData: proj.jianpuData,
+                        lastNoteDuration: proj.lastNoteDuration
+                    };
+                    if (enterEditorWithConfig(cfg)) {
+                        showToast(t('projectLoaded'));
+                    }
+                };
+                reader.onerror = function() { showToast(t('projectLoadFail') + 'FileReader', true); };
+                reader.readAsText(file, 'utf-8');
+            }
+
+            document.getElementById('projectFileInput').addEventListener('change', function(e) {
+                const f = e.target.files && e.target.files[0];
+                if (f) openProjectFile(f);
+                e.target.value = '';
+            });
+
+            document.getElementById('openProjectBtn').addEventListener('click', function() {
+                document.getElementById('projectFileInput').click();
+            });
+            document.getElementById('openProjectEditorBtn').addEventListener('click', function() {
+                document.getElementById('projectFileInput').click();
+            });
+
+            document.getElementById('resumeDraftBtn').addEventListener('click', function() {
+                const draft = loadDraft();
+                if (!draft) { refreshDraftBanner(); return; }
+                const cfg = {
+                    timeSig: draft.timeSig, bpm: draft.bpm, measures: draft.totalMeasures,
+                    mode: draft.mode, pitchRange: draft.pitchRange, data: draft.data,
+                    jianpuData: draft.jianpuData, lastNoteDuration: draft.lastNoteDuration
+                };
+                if (enterEditorWithConfig(cfg)) showToast(t('draftRestored'));
+            });
+
+            document.getElementById('discardDraftBtn').addEventListener('click', function() {
+                clearDraft();
+                refreshDraftBanner();
+                showToast(t('draftDiscarded'));
+            });
+
+            document.getElementById('saveProjectBtn').addEventListener('click', function() {
+                const proj = snapshotProject();
+                const text = JSON.stringify(proj);
+                const blob = new Blob([text], { type: 'application/json' });
+                const filename = t('projectName', { ts: state.timeSig.replace('/', '-'), m: state.totalMeasures });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                a.style.display = 'none';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(function() { URL.revokeObjectURL(url); }, 1500);
+                saveDraft();
+                showToast(t('projectSaved'));
+            });
+
+            // 编辑区内任何交互后自动保存草稿（防丢），用防抖避免频繁写入
+            let draftSaveTimer = null;
+            function scheduleDraftSave() {
+                if (startScreen.style.display !== 'none') return;
+                clearTimeout(draftSaveTimer);
+                draftSaveTimer = setTimeout(saveDraft, 400);
+            }
+            editorScreen.addEventListener('input', scheduleDraftSave, true);
+            editorScreen.addEventListener('click', scheduleDraftSave, true);
+            editorScreen.addEventListener('contextmenu', scheduleDraftSave, true);
+            editorScreen.addEventListener('mouseup', scheduleDraftSave, true);
 
             document.getElementById('resetSettingsBtn').addEventListener('click', function() {
                 document.getElementById('startTimeSig').value = '4/4';
@@ -2499,6 +2808,7 @@
             }
 
             refreshStaticI18n();
+            refreshDraftBanner();
         })();
     </script>
 </body>

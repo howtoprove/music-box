@@ -110,6 +110,10 @@
                 <h2 data-i18n="c4h">▶ 试听与批量编辑</h2>
                 <p data-i18n="c4p">按 BPM 用八音盒音色试听纸带，点击纸带即可指定播放起点。钢琴窗支持整体拖动音符、框选批量移动／调长／右键删除，初始设置还能一键恢复默认。</p>
             </div>
+            <div class="card">
+                <h2 data-i18n="c5h">💾 工程存档</h2>
+                <p data-i18n="c5p">做到一半的乐谱可以随时「保存工程」为存档文件，下次用「打开工程」原样接着编辑，音符、声部与设置完整保留。编辑过程还会自动保存草稿，打开页面即可一键继续，不怕意外丢失。</p>
+            </div>
         </div>
 
         <div class="steps">
@@ -119,12 +123,13 @@
                 <li data-i18n="s2">设置调性、拍号、小节数与音域，点击「进入编辑」</li>
                 <li data-i18n="s3">在钢琴窗（点击放置、整体拖动、拖尾调长并自动对齐、右键删除）或简谱面板中输入旋律</li>
                 <li data-i18n="s4">点击「生成30音纸带谱」，试听确认后下载 JPG 即可用于打孔制作</li>
+                <li data-i18n="s5">中途想保存进度？点「保存工程」下载存档文件，下次在起始页点「打开工程」即可继续</li>
             </ol>
         </div>
     </div>
 
     <footer>
-        <p><span data-i18n="foot">v1.3.2 · 纯前端单文件应用，所有运算均在你的浏览器中完成，数据不上传</span> · <a href="https://github.com/howtoprove/music-box">GitHub</a></p>
+        <p><span data-i18n="foot">v1.4.0 · 纯前端单文件应用，所有运算均在你的浏览器中完成，数据不上传</span> · <a href="https://github.com/howtoprove/music-box">GitHub</a></p>
     </footer>
 
     <script>
@@ -143,12 +148,15 @@
                     c3p: '一键生成纸带谱并下载为高清 JPG，内置撤销 / 重做，支持移动端分享保存，无需安装任何软件。',
                     c4h: '▶ 试听与批量编辑',
                     c4p: '按 BPM 用八音盒音色试听纸带，点击纸带即可指定播放起点。钢琴窗支持整体拖动音符、框选批量移动／调长／右键删除，初始设置还能一键恢复默认。',
+                    c5h: '💾 工程存档',
+                    c5p: '做到一半的乐谱可以随时「保存工程」为存档文件，下次用「打开工程」原样接着编辑，音符、声部与设置完整保留。编辑过程还会自动保存草稿，打开页面即可一键继续，不怕意外丢失。',
                     sH: '快速开始',
                     s1: '点击上方「打开乐谱制作器」进入编辑器',
                     s2: '设置调性、拍号、小节数与音域，点击「进入编辑」',
                     s3: '在钢琴窗（点击放置、整体拖动、拖尾调长并自动对齐、右键删除）或简谱面板中输入旋律',
                     s4: '点击「生成30音纸带谱」，试听确认后下载 JPG 即可用于打孔制作',
-                    foot: 'v1.3.2 · 纯前端单文件应用，所有运算均在你的浏览器中完成，数据不上传'
+                    s5: '中途想保存进度？点「保存工程」下载存档文件，下次在起始页点「打开工程」即可继续',
+                    foot: 'v1.4.0 · 纯前端单文件应用，所有运算均在你的浏览器中完成，数据不上传'
                 },
                 en: {
                     desc: 'Music Box Score Maker — an online tape score tool for the Yunsheng 30-note movement, with piano roll and numbered notation input.',
@@ -163,12 +171,15 @@
                     c3p: 'Generate the tape and download it as a high-resolution JPG. Undo/redo built in, mobile sharing supported, no installation required.',
                     c4h: '▶ Playback & batch editing',
                     c4p: 'Preview the tape at your chosen BPM with a music-box tone and click anywhere on the tape to set the start. On the piano roll, drag notes as a group, box-select to move/resize/right-click-delete in bulk, and restore defaults from the setup screen.',
+                    c5h: '💾 Project save & restore',
+                    c5p: 'Save a half-finished score as a project file anytime, then reopen it with “Open project” to pick up exactly where you left off — notes, voices and settings all preserved. Your work is also auto-saved as a draft, so one click resumes it when you return.',
                     sH: 'Quick start',
                     s1: 'Click “Open Score Editor” above to launch the editor',
                     s2: 'Set time signature, measures and pitch range, then click “Start editing”',
                     s3: 'Enter your melody on the piano roll (click to place, drag to move, drag the tail to resize and snap, right-click to delete) or in the numbered notation panel',
                     s4: 'Click “Generate Tape Score”, preview it, then download the JPG for punching',
-                    foot: 'v1.3.2 · Pure front-end single-file app — everything runs in your browser, no data uploaded'
+                    s5: 'Want to save progress? Click “Save project” to download a file, then use “Open project” on the start screen to continue',
+                    foot: 'v1.4.0 · Pure front-end single-file app — everything runs in your browser, no data uploaded'
                 }
             };
 
