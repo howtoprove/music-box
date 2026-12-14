@@ -130,6 +130,16 @@
         .bpm-ctl { display: flex; gap: 6px; align-items: center; font-size: 12px; color: #aaa; }
         .bpm-ctl input { width: 64px; background: #1e1e2f; border: 1px solid #555; border-radius: 6px; color: #f5d76e; padding: 4px 6px; font-size: 13px; font-family: 'Courier New', monospace; }
         .play-tip { font-size: 11px; color: #888; margin-left: auto; }
+        /* piano-roll cursor / playback (piano timbre) */
+        .time-ruler.clickable { cursor: crosshair; }
+        .piano-cursor { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(56,189,248,0.9); pointer-events: none; display: none; z-index: 7; box-shadow: 0 0 5px rgba(56,189,248,0.6); }
+        .piano-cursor::after { content: ''; position: absolute; top: 0; left: -5px; border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 9px solid rgba(56,189,248,0.95); }
+        .piano-playhead { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(34,197,94,0.95); box-shadow: 0 0 6px rgba(34,197,94,0.85); pointer-events: none; display: none; z-index: 8; }
+        .piano-playhead::after { content: ''; position: absolute; top: 0; left: -4px; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 8px solid rgba(34,197,94,0.95); }
+        .note-bar.playing { box-shadow: 0 0 0 2px rgba(34,197,94,0.9), 0 0 10px rgba(34,197,94,0.7) !important; }
+        .piano-controls { display: none; gap: 8px; align-items: center; flex-wrap: wrap; margin: -12px 0 24px; padding: 10px 12px; background: #22223a; border-radius: 8px; }
+        .piano-controls .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        .ctrl-sep { width: 1px; height: 22px; background: #444; margin: 0 4px; }
         .lang-switch {
             position: fixed; top: 16px; right: 16px; z-index: 300;
             background: #2a2a3c; color: #f5d76e;
@@ -182,8 +192,8 @@
                         <input type="number" id="startBpm" value="80" min="40" max="200">
                     </div>
                     <div class="field">
-                        <label data-i18n="measures">总小节数（1-120）</label>
-                        <input type="number" id="startMeasures" value="8" min="1" max="120">
+                        <label data-i18n="measures">总小节数（1-140）</label>
+                        <input type="number" id="startMeasures" value="8" min="1" max="140">
                     </div>
                     <div class="field">
                         <label data-i18n="inputMode">输入模式</label>
@@ -222,13 +232,26 @@
                         <div class="editor-inner">
                             <div class="pitch-labels" id="pitchLabels"></div>
                             <div class="grid-area" id="gridArea">
-                                <div class="time-ruler" id="timeRuler"></div>
+                                <div class="time-ruler clickable" id="timeRuler"></div>
                                 <div class="rows-container" id="rowsContainer"></div>
+                                <div class="piano-cursor" id="pianoCursor"></div>
+                                <div class="piano-playhead" id="pianoPlayhead"></div>
                             </div>
                         </div>
                     </div>
                 </div>
                 <div class="empty-hint" id="emptyHint" data-i18n="clickCell">点击格子放置音符</div>
+            </div>
+
+            <div class="piano-controls" id="pianoControls">
+                <button class="btn btn-sm" id="pianoPlayBtn" disabled>▶ <span data-i18n="pianoPlayBtn">播放（钢琴音色）</span></button>
+                <button class="btn btn-outline btn-sm" id="pianoStopBtn" disabled data-i18n="pianoStopBtn">⏹ 停止</button>
+                <span class="play-pos" id="pianoPlayPos"></span>
+                <span class="bpm-ctl"><span data-i18n="bpm">BPM</span> <input type="number" id="pianoBpm" value="80" min="40" max="240"></span>
+                <span class="ctrl-sep"></span>
+                <button class="btn btn-outline btn-sm" id="copyBtn" disabled data-i18n="copyBtn">⧉ 复制</button>
+                <button class="btn btn-outline btn-sm" id="pasteBtn" disabled data-i18n="pasteBtn">📋 粘贴</button>
+                <span class="play-tip" data-i18n="pianoTip">点击上方小节刻度定位进度条 · 框选音符后可复制粘贴 · 空格键播放/停止</span>
             </div>
 
             <div id="jianpuPanel">
@@ -243,6 +266,7 @@
                     <button class="btn btn-outline btn-sm" id="backBtn" data-i18n="backBtn">← 返回设置</button>
                     <button class="btn btn-outline btn-sm" id="undoBtn" disabled data-i18n="undoBtn">↶ 撤销</button>
                     <button class="btn btn-outline btn-sm" id="redoBtn" disabled data-i18n="redoBtn">↷ 重做</button>
+                    <button class="btn btn-outline btn-sm" id="addMeasureBtn" data-i18n="addMeasureBtn">＋ 增加小节</button>
                     <button class="btn btn-outline btn-sm" id="clearNotesBtn" data-i18n="clearNotesBtn">清空当前音符</button>
                     <button class="btn btn-outline btn-sm" id="clearTapeBtn" data-i18n="clearTapeBtn">清空纸带</button>
                     <button class="btn btn-outline btn-sm" id="saveProjectBtn" data-i18n="saveProjectBtn">💾 保存工程</button>
@@ -316,7 +340,7 @@
                     removeVoice: '移除声部',
                     removeVoiceDone: '第 {m} 小节已移除声部 {v}',
                     removeVoiceLast: '主声部不能移除',
-                    timeSig: '拍号', bpm: 'BPM', measures: '总小节数（1-120）', inputMode: '输入模式',
+                    timeSig: '拍号', bpm: 'BPM', measures: '总小节数（1-140）', inputMode: '输入模式',
                     optPiano: '钢琴窗（网格点击）', optJianpu: '简谱输入（横线空位）',
                     enterBtn: '进入编辑',
                     resetSettingsBtn: '↺ 恢复默认设置',
@@ -330,7 +354,7 @@
                     clickCell: '点击放置 · 拖动尾部任意调长（松开对齐竖线）· 右键删除',
                     previewTitle: '📜 30音纸带谱',
                     tapeEmpty: '编辑音符后，点击「生成30音纸带谱」',
-                    alertMeasures: '总小节数请在 1~120 之间',
+                    alertMeasures: '总小节数请在 1~140 之间',
                     alertRange: '音域解析失败，请检查输入格式',
                     modeHintPiano: '钢琴窗 · 点击放置 · 拖动尾部任意调长 · 右键删除',
                     modeHintJianpu: '简谱输入模式 · 点击时值按钮切换全/二分/四分/八分 · 在横线空位中输入简谱',
@@ -392,7 +416,26 @@
                     projectInvalid: '文件格式不正确或已损坏，无法打开',
                     projectLoadFail: '打开工程失败：',
                     projectName: '八音盒乐谱_{ts}_{m}小节.mbx',
-                    projectDraftLabel: '{m} 小节 · {mode} · {d}'
+                    projectDraftLabel: '{m} 小节 · {mode} · {d}',
+                    addMeasureBtn: '＋ 增加小节',
+                    measureAdded: '已增加 1 个小节（共 {m} 小节）',
+                    measureLimit: '小节数已达上限 140，无法继续增加',
+                    copyBtn: '⧉ 复制',
+                    pasteBtn: '📋 粘贴',
+                    pianoTip: '点击上方小节刻度定位进度条 · 框选音符后可复制粘贴 · 空格键播放/停止',
+                    pianoPlayBtn: '播放（钢琴音色）',
+                    pianoStopBtn: '⏹ 停止',
+                    copyDone: '已复制 {n} 个音符，点击刻度定位后粘贴',
+                    copyNoSel: '请先框选要复制的音符',
+                    pasteEmpty: '剪贴板为空，请先复制音符',
+                    pasteDone: '已粘贴 {n} 个音符',
+                    pasteNoSpace: '粘贴位置空间不足或与其它音符重叠，已取消',
+                    pasteBadPos: '粘贴位置超出可容纳范围，请先把进度条往前移',
+                    cursorPos: '进度：第{m}小节 第{b}拍',
+                    pianoPlayStart: '钢琴试听 · 第{m}小节第{b}拍起',
+                    pianoPlayEnded: '钢琴试听结束',
+                    pianoNoNotes: '进度条之后没有可播放的音符',
+                    pianoPlayIdle: '点击上方小节刻度选择起点'
                 },
                 en: {
                     docTitle: 'Music Box Score Maker · 30-Note Tape Score',
@@ -419,7 +462,7 @@
                     removeVoice: 'Remove voice',
                     removeVoiceDone: 'Voice {v} removed from measure {m}',
                     removeVoiceLast: 'The main voice cannot be removed',
-                    timeSig: 'Time signature', bpm: 'BPM', measures: 'Total measures (1-120)', inputMode: 'Input mode',
+                    timeSig: 'Time signature', bpm: 'BPM', measures: 'Total measures (1-140)', inputMode: 'Input mode',
                     optPiano: 'Piano roll (grid click)', optJianpu: 'Numbered notation (slots)',
                     enterBtn: 'Start editing',
                     resetSettingsBtn: '↺ Reset to defaults',
@@ -433,7 +476,7 @@
                     clickCell: 'Click to place · drag tail to resize (snaps to grid) · right-click to delete',
                     previewTitle: '📜 30-Note tape score',
                     tapeEmpty: 'After editing notes, click "Generate tape score"',
-                    alertMeasures: 'Total measures must be between 1 and 120',
+                    alertMeasures: 'Total measures must be between 1 and 140',
                     alertRange: 'Failed to parse pitch range — check the input format',
                     modeHintPiano: 'Piano roll · click to place · drag tail to resize · right-click to delete',
                     modeHintJianpu: 'Notation mode · click duration buttons for whole/half/quarter/eighth · type jianpu in the slots',
@@ -495,7 +538,26 @@
                     projectInvalid: 'Invalid or corrupted file — cannot open',
                     projectLoadFail: 'Failed to open project: ',
                     projectName: 'musicbox-score_{ts}_{m}measures.mbx',
-                    projectDraftLabel: '{m} measures · {mode} · {d}'
+                    projectDraftLabel: '{m} measures · {mode} · {d}',
+                    addMeasureBtn: '+ Add measure',
+                    measureAdded: 'Added 1 measure ({m} total)',
+                    measureLimit: 'Measure limit of 140 reached — cannot add more',
+                    copyBtn: '⧉ Copy',
+                    pasteBtn: '📋 Paste',
+                    pianoTip: 'Click the ruler above to move the cursor · box-select notes to copy/paste · Space to play/stop',
+                    pianoPlayBtn: 'Play (piano tone)',
+                    pianoStopBtn: '⏹ Stop',
+                    copyDone: 'Copied {n} notes — move the cursor, then paste',
+                    copyNoSel: 'Box-select notes to copy first',
+                    pasteEmpty: 'Clipboard is empty — copy notes first',
+                    pasteDone: 'Pasted {n} notes',
+                    pasteNoSpace: 'Paste position overlaps other notes or lacks space — cancelled',
+                    pasteBadPos: 'Paste position is out of range — move the cursor earlier',
+                    cursorPos: 'Cursor · M{m} B{b}',
+                    pianoPlayStart: 'Piano preview · from M{m} B{b}',
+                    pianoPlayEnded: 'Piano preview finished',
+                    pianoNoNotes: 'No playable notes after the cursor',
+                    pianoPlayIdle: 'Click the ruler above to pick a start'
                 }
             };
 
@@ -568,6 +630,10 @@
                 } else {
                     tapeEmptyHint.textContent = t('tapeEmpty');
                 }
+                if (state && state.mode === 'piano' && pianoPlayPos) {
+                    const mb = hbToMeasureBeat(pianoCursorHb);
+                    pianoPlayPos.textContent = t('cursorPos', { m: mb.m, b: mb.b });
+                }
                 if (typeof refreshDraftBanner === 'function') refreshDraftBanner();
             }
 
@@ -585,6 +651,7 @@
             }
 
             const DEFAULT_PITCH_RANGE = 'F3,G3,C4,D4,E4,F4,G4,A4,A#4,B4,C5,C#5,D5,D#5,E5,F5,F#5,G5,G#5,A5,A#5,B5,C6,C#6,D6,D#6,E6,F6,G6,A6';
+            const MAX_MEASURES = 140;
 
             let pitchList = [];
 
@@ -702,6 +769,22 @@
             const playhead = document.getElementById('playhead');
             const noteFlash = document.getElementById('noteFlash');
 
+            /* ===== piano-roll cursor / copy-paste / piano playback state ===== */
+            const pianoCursor = document.getElementById('pianoCursor');
+            const pianoPlayhead = document.getElementById('pianoPlayhead');
+            const pianoControls = document.getElementById('pianoControls');
+            const pianoPlayBtn = document.getElementById('pianoPlayBtn');
+            const pianoStopBtn = document.getElementById('pianoStopBtn');
+            const pianoPlayPos = document.getElementById('pianoPlayPos');
+            const pianoBpm = document.getElementById('pianoBpm');
+            const copyBtn = document.getElementById('copyBtn');
+            const pasteBtn = document.getElementById('pasteBtn');
+            let pianoCursorHb = 0;          // cursor position (half-beats), also paste/play start
+            let noteClipboard = null;       // copied notes: [{ pitchIdx, hb, dur }] with anchor at first note
+            let pianoTimers = [];           // scheduled oscillators for piano playback
+            let pianoRaf = null;
+            let isPianoPlaying = false;
+
             document.getElementById('enterBtn').addEventListener('click', function() {
                 const ts = document.getElementById('startTimeSig').value;
                 const bpm = parseInt(document.getElementById('startBpm').value) || 80;
@@ -709,7 +792,7 @@
                 const mode = document.getElementById('startMode').value;
                 const pitchRangeStr = document.getElementById('startPitchRange').value;
 
-                if (measures < 1 || measures > 120) {
+                if (measures < 1 || measures > MAX_MEASURES) {
                     alert(t('alertMeasures'));
                     return;
                 }
@@ -745,14 +828,17 @@
 
                 startScreen.style.display = 'none';
                 editorScreen.style.display = 'block';
+                resetPianoSession();
 
                 if (mode === 'piano') {
                     pianoEditorWrap.style.display = 'block';
+                    pianoControls.style.display = 'flex';
                     jianpuPanel.style.display = 'none';
                     modeHint.textContent = t('modeHintPiano');
                     buildPianoEditor();
                 } else {
                     pianoEditorWrap.style.display = 'none';
+                    pianoControls.style.display = 'none';
                     jianpuPanel.style.display = 'block';
                     modeHint.textContent = t('modeHintJianpu');
                     buildJianpuEditor();
@@ -816,7 +902,7 @@
                 if (proj.format !== PROJECT_FORMAT) return false;
                 if (!proj.timeSig || !/^\d+\/\d+$/.test(proj.timeSig)) return false;
                 const m = parseInt(proj.totalMeasures);
-                if (!(m >= 1 && m <= 120)) return false;
+                if (!(m >= 1 && m <= MAX_MEASURES)) return false;
                 if (proj.mode !== 'piano' && proj.mode !== 'jianpu') return false;
                 if (!Array.isArray(proj.data) || !Array.isArray(proj.jianpuData)) return false;
                 if (typeof proj.pitchRange !== 'string') return false;
@@ -854,7 +940,7 @@
                 const mode = cfg.mode;
                 const pl = parsePitchRange(cfg.pitchRange || DEFAULT_PITCH_RANGE);
 
-                if (measures < 1 || measures > 120 || pl.length === 0) {
+                if (measures < 1 || measures > MAX_MEASURES || pl.length === 0) {
                     showToast(t('projectInvalid'), true);
                     return false;
                 }
@@ -916,9 +1002,11 @@
 
                 startScreen.style.display = 'none';
                 editorScreen.style.display = 'block';
+                resetPianoSession();
 
                 if (mode === 'piano') {
                     pianoEditorWrap.style.display = 'block';
+                    pianoControls.style.display = 'flex';
                     jianpuPanel.style.display = 'none';
                     modeHint.textContent = t('modeHintPiano');
                     buildPianoEditor();
@@ -926,6 +1014,7 @@
                     emptyHint.style.display = 'none';
                 } else {
                     pianoEditorWrap.style.display = 'none';
+                    pianoControls.style.display = 'none';
                     jianpuPanel.style.display = 'block';
                     modeHint.textContent = t('modeHintJianpu');
                     recalcOccupancy();
@@ -1130,7 +1219,10 @@
             function buildPianoEditor() {
                 pitchLabelsEl.innerHTML = '';
                 timeRulerEl.innerHTML = '';
-                rowsContainer.innerHTML = '';
+                // 只清除行与框选矩形，保留进度条/播放头等常驻覆盖层
+                Array.prototype.slice.call(rowsContainer.querySelectorAll('.pitch-row, .selection-rect')).forEach(function(el) {
+                    el.remove();
+                });
 
                 pitchList.forEach((p, idx) => {
                     const div = document.createElement('div');
@@ -1182,6 +1274,7 @@
                     rowsContainer.dataset.boxBound = '1';
                 }
                 ensureSelectionRect();
+                updatePianoCursorVisual();
             }
 
             function onCellClick(e) {
@@ -1281,6 +1374,7 @@
                     const k = noteKey(parseInt(bar.dataset.pitch), parseInt(bar.dataset.hb));
                     bar.classList.toggle('picked', selectedNotes.has(k));
                 }
+                if (copyBtn) copyBtn.disabled = selectedNotes.size === 0;
             }
 
             function clearSelection() {
@@ -1658,6 +1752,268 @@
                 refreshPickedStyles();
                 if (selectedNotes.size > 0) updateStatus(t('notesSelected', { n: selectedNotes.size }));
             }
+
+            /* ===== add measure (inside editor) ===== */
+            function addMeasure() {
+                if (state.totalMeasures >= MAX_MEASURES) {
+                    showToast(t('measureLimit'), true);
+                    return;
+                }
+                pushHistory();
+                state.totalMeasures += 1;
+                state.totalHalfBeats = state.halfBeatsPerMeasure * state.totalMeasures;
+                for (let p = 0; p < pitchList.length; p++) {
+                    while (state.data[p].length < state.totalHalfBeats) state.data[p].push(0);
+                }
+                jianpuData.push([createVoiceData()]);
+                document.getElementById('startMeasures').value = state.totalMeasures;
+                if (state.mode === 'piano') {
+                    buildPianoEditor();
+                    renderAll();
+                } else {
+                    recalcOccupancy();
+                    rebuildJianpuGrid();
+                }
+                resetTapeUI();
+                generateBtn.disabled = false;
+                updatePianoCursorVisual();
+                updateStatus(t('measureAdded', { m: state.totalMeasures }));
+                saveDraft();
+            }
+
+            /* ===== piano-roll cursor (position marker for paste / playback) ===== */
+            function pianoCellWidth() {
+                const cell = getCellElement(0, 0);
+                return (cell && typeof cell.offsetWidth === 'number' && cell.offsetWidth > 0) ? cell.offsetWidth : 24;
+            }
+
+            function updatePianoCursorVisual() {
+                if (!pianoCursor) return;
+                pianoCursor.style.left = (pianoCursorHb * pianoCellWidth()) + 'px';
+                pianoCursor.style.display = (state.mode === 'piano') ? 'block' : 'none';
+                const mb = hbToMeasureBeat(pianoCursorHb);
+                pianoPlayPos.textContent = t('cursorPos', { m: mb.m, b: mb.b });
+            }
+
+            function setPianoCursorFromClientX(clientX) {
+                const rect = timeRulerEl.getBoundingClientRect();
+                let hb = Math.floor((clientX - rect.left) / pianoCellWidth());
+                if (hb < 0) hb = 0;
+                const maxHb = Math.max(0, state.totalHalfBeats - 1);
+                if (hb > maxHb) hb = maxHb;
+                pianoCursorHb = hb;
+                updatePianoCursorVisual();
+            }
+
+            function resetPianoSession() {
+                if (isPianoPlaying) stopPianoPlayback(true);
+                pianoCursorHb = 0;
+                noteClipboard = null;
+                if (copyBtn) copyBtn.disabled = true;
+                if (pasteBtn) pasteBtn.disabled = true;
+                if (pianoPlayBtn) pianoPlayBtn.disabled = false;
+                if (pianoStopBtn) pianoStopBtn.disabled = true;
+                if (pianoPlayhead) pianoPlayhead.style.display = 'none';
+                if (pianoControls) pianoControls.style.display = 'none';
+            }
+
+            /* ===== copy / paste for box selection ===== */
+            function copySelection() {
+                if (state.mode !== 'piano' || selectedNotes.size === 0) {
+                    showToast(t('copyNoSel'), true);
+                    return;
+                }
+                const notes = [];
+                selectedNotes.forEach(function(k) {
+                    const parts = k.split(':');
+                    const p = parseInt(parts[0], 10), hb = parseInt(parts[1], 10);
+                    if (state.data[p] && state.data[p][hb] > 0) {
+                        notes.push({ pitchIdx: p, hb: hb, dur: state.data[p][hb] });
+                    }
+                });
+                if (notes.length === 0) { showToast(t('copyNoSel'), true); return; }
+                notes.sort(function(a, b) { return a.hb - b.hb || a.pitchIdx - b.pitchIdx; });
+                noteClipboard = notes;  // first note is the anchor
+                pasteBtn.disabled = false;
+                updateStatus(t('copyDone', { n: notes.length }));
+            }
+
+            function pasteClipboard() {
+                if (!noteClipboard || noteClipboard.length === 0) {
+                    showToast(t('pasteEmpty'), true);
+                    return;
+                }
+                if (state.mode !== 'piano') return;
+                if (isPianoPlaying) stopPianoPlayback(true);
+                const anchorHb = noteClipboard[0].hb;
+                const targetHb = pianoCursorHb;   // first copied note lands at cursor
+                const occupied = collectOccupiedExcluding(null);
+                const proposed = new Set();
+                const plans = [];
+                for (let i = 0; i < noteClipboard.length; i++) {
+                    const n = noteClipboard[i];
+                    const nh = targetHb + (n.hb - anchorHb);
+                    const np = n.pitchIdx;
+                    if (nh < 0 || nh + n.dur > state.totalHalfBeats) {
+                        showToast(t('pasteBadPos'), true);
+                        return;
+                    }
+                    if (!canPlaceNoteAt(np, nh, n.dur, occupied, proposed)) {
+                        showToast(t('pasteNoSpace'), true);
+                        return;
+                    }
+                    for (let j = 0; j < n.dur; j++) proposed.add(noteKey(np, nh + j));
+                    plans.push({ pitchIdx: np, hb: nh, dur: n.dur });
+                }
+                pushHistory();
+                const newKeys = new Set();
+                for (let i = 0; i < plans.length; i++) {
+                    const pl = plans[i];
+                    state.data[pl.pitchIdx][pl.hb] = pl.dur;
+                    for (let j = 1; j < pl.dur; j++) state.data[pl.pitchIdx][pl.hb + j] = -1;
+                    newKeys.add(noteKey(pl.pitchIdx, pl.hb));
+                }
+                selectedNotes = newKeys;
+                for (let p = 0; p < pitchList.length; p++) renderRow(p);
+                refreshPickedStyles();
+                resetTapeUI();
+                generateBtn.disabled = false;
+                saveDraft();
+                updateStatus(t('pasteDone', { n: plans.length }));
+            }
+
+            /* ===== piano-tone playback from piano roll ===== */
+            function schedulePianoNote(ctx, freq, when, durSec) {
+                const master = ctx.createGain();
+                master.connect(ctx.destination);
+                const peak = 0.30;
+                const tail = Math.max(1.0, Math.min(3.2, durSec + 1.4));
+                master.gain.setValueAtTime(0.0001, when);
+                master.gain.exponentialRampToValueAtTime(peak, when + 0.006);
+                master.gain.exponentialRampToValueAtTime(peak * 0.32, when + Math.min(0.5, tail * 0.35));
+                master.gain.exponentialRampToValueAtTime(0.0001, when + tail);
+                const partials = [
+                    { ratio: 1, gain: 1.0, type: 'triangle' },
+                    { ratio: 2, gain: 0.42, type: 'sine' },
+                    { ratio: 3, gain: 0.18, type: 'sine' },
+                    { ratio: 4, gain: 0.09, type: 'sine' }
+                ];
+                partials.forEach(function(p) {
+                    const osc = ctx.createOscillator();
+                    osc.type = p.type;
+                    osc.frequency.setValueAtTime(freq * p.ratio, when);
+                    const g = ctx.createGain();
+                    g.gain.setValueAtTime(p.gain, when);
+                    osc.connect(g);
+                    g.connect(master);
+                    osc.start(when);
+                    osc.stop(when + tail + 0.05);
+                    pianoTimers.push(osc);
+                });
+            }
+
+            function clearPlayingHighlights() {
+                const bars = rowsContainer.querySelectorAll('.note-bar.playing');
+                for (let i = 0; i < bars.length; i++) bars[i].classList.remove('playing');
+            }
+
+            function stopPianoPlayback(silent) {
+                if (pianoRaf) { cancelAnimationFrame(pianoRaf); pianoRaf = null; }
+                pianoTimers.forEach(function(o) { try { o.stop(); } catch (e) {} });
+                pianoTimers = [];
+                isPianoPlaying = false;
+                if (pianoPlayhead) pianoPlayhead.style.display = 'none';
+                clearPlayingHighlights();
+                pianoPlayBtn.disabled = false;
+                pianoStopBtn.disabled = true;
+                if (!silent) updateStatus(t('playStopped'));
+            }
+
+            function animatePianoPlayhead(startCtxTime, startHb, secPerHalfBeat, endHb, notes) {
+                if (!isPianoPlaying || !audioCtx) return;
+                const elapsed = audioCtx.currentTime - startCtxTime;
+                const curHb = startHb + elapsed / secPerHalfBeat;
+                if (curHb >= endHb) {
+                    stopPianoPlayback(true);
+                    updateStatus(t('pianoPlayEnded'));
+                    return;
+                }
+                pianoPlayhead.style.left = (curHb * pianoCellWidth()) + 'px';
+                pianoPlayhead.style.display = 'block';
+                clearPlayingHighlights();
+                const bars = rowsContainer.querySelectorAll('.note-bar');
+                for (let i = 0; i < notes.length; i++) {
+                    const n = notes[i];
+                    if (n.hb >= startHb && n.hb <= curHb && curHb < n.hb + n.duration) {
+                        for (let j = 0; j < bars.length; j++) {
+                            if (parseInt(bars[j].dataset.pitch, 10) === n.pitchIdx && parseInt(bars[j].dataset.hb, 10) === n.hb) {
+                                bars[j].classList.add('playing');
+                                break;
+                            }
+                        }
+                    }
+                }
+                pianoRaf = requestAnimationFrame(function() {
+                    animatePianoPlayhead(startCtxTime, startHb, secPerHalfBeat, endHb, notes);
+                });
+            }
+
+            function beginPianoPlayback() {
+                if (state.mode !== 'piano') return;
+                if (isPianoPlaying) stopPianoPlayback(true);
+                const eligible = [];
+                for (let p = 0; p < pitchList.length; p++) {
+                    for (let hb = pianoCursorHb; hb < state.totalHalfBeats; hb++) {
+                        const v = state.data[p][hb];
+                        if (v > 0) { eligible.push({ pitchIdx: p, hb: hb, duration: v }); }
+                    }
+                }
+                if (eligible.length === 0) {
+                    showToast(t('pianoNoNotes'), true);
+                    return;
+                }
+                const ctx = ensureAudioContext();
+                if (!ctx) { showToast(t('playAudioFail'), true); return; }
+                const bpm = Math.max(40, Math.min(240, parseInt(pianoBpm.value, 10) || state.bpm || 80));
+                const secPerHalfBeat = (60 / bpm) / 2;
+                const t0 = ctx.currentTime + 0.08;
+                let endHb = 0;
+                eligible.forEach(function(n) {
+                    const pitch = pitchList[n.pitchIdx];
+                    if (!pitch) return;
+                    const freq = pitchNameToFreq(pitch.name);
+                    if (!freq) return;
+                    const when = t0 + (n.hb - pianoCursorHb) * secPerHalfBeat;
+                    schedulePianoNote(ctx, freq, when, n.duration * secPerHalfBeat);
+                    if (n.hb + n.duration > endHb) endHb = n.hb + n.duration;
+                });
+                isPianoPlaying = true;
+                pianoPlayBtn.disabled = true;
+                pianoStopBtn.disabled = false;
+                const mb = hbToMeasureBeat(pianoCursorHb);
+                updateStatus(t('pianoPlayStart', { m: mb.m, b: mb.b }));
+                animatePianoPlayhead(t0, pianoCursorHb, secPerHalfBeat, endHb + 1, eligible);
+            }
+
+            // wire up add-measure + piano controls
+            document.getElementById('addMeasureBtn').addEventListener('click', addMeasure);
+            timeRulerEl.addEventListener('click', function(e) {
+                if (state.mode !== 'piano') return;
+                if (isPianoPlaying) stopPianoPlayback(true);
+                setPianoCursorFromClientX(e.clientX);
+            });
+            copyBtn.addEventListener('click', copySelection);
+            pasteBtn.addEventListener('click', pasteClipboard);
+            pianoPlayBtn.addEventListener('click', beginPianoPlayback);
+            pianoStopBtn.addEventListener('click', function() { stopPianoPlayback(false); });
+            pianoBpm.addEventListener('change', function() {
+                let v = parseInt(pianoBpm.value, 10);
+                if (isNaN(v) || v < 40 || v > 240) {
+                    v = Math.max(40, Math.min(240, state.bpm || 80));
+                    pianoBpm.value = v;
+                    showToast(t('playBpmRange'), true);
+                }
+            });
 
             function getCellElement(pitchIdx, hb) {
                 const row = rowsContainer.children[pitchIdx];
@@ -2765,7 +3121,8 @@
             redoBtn.addEventListener('click', redo);
 
             document.addEventListener('keydown', function(e) {
-                const isInput = e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA';
+                const tag = e.target.tagName;
+                const isInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
                 if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
                     if (isInput) return;
                     e.preventDefault();
@@ -2778,6 +3135,14 @@
                     if (isInput) return;
                     e.preventDefault();
                     redo();
+                } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
+                    if (isInput || state.mode !== 'piano') return;
+                    e.preventDefault();
+                    copySelection();
+                } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') {
+                    if (isInput || state.mode !== 'piano') return;
+                    e.preventDefault();
+                    pasteClipboard();
                 } else if (e.key === 'Delete' || e.key === 'Backspace') {
                     if (isInput) return;
                     if (state.mode === 'piano' && state.activePitch !== null && state.activeHalfBeat !== null) {
@@ -2789,6 +3154,15 @@
                         updateStatus(t('cleared'));
                         resetTapeUI();
                         generateBtn.disabled = false;
+                    }
+                } else if (e.code === 'Space' || e.key === ' ') {
+                    // Space toggles piano-roll playback (start / stop).
+                    if (isInput || state.mode !== 'piano') return;
+                    e.preventDefault();
+                    if (isPianoPlaying) {
+                        stopPianoPlayback(false);
+                    } else {
+                        beginPianoPlayback();
                     }
                 }
             });
