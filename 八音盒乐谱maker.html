@@ -140,6 +140,12 @@
         .piano-controls { display: none; gap: 8px; align-items: center; flex-wrap: wrap; margin: -12px 0 24px; padding: 10px 12px; background: #22223a; border-radius: 8px; }
         .piano-controls .btn:disabled { opacity: 0.4; cursor: not-allowed; }
         .ctrl-sep { width: 1px; height: 22px; background: #444; margin: 0 4px; }
+        /* playback follow + scroll progress rail */
+        .scroll-progress { position: relative; flex: 0 0 100%; height: 6px; margin: 0 0 4px; background: rgba(255,255,255,0.07); border-radius: 4px; }
+        .scroll-progress-mark { position: absolute; top: -4px; left: 0; width: 2px; height: 14px; background: #7dd3fc; box-shadow: 0 0 6px rgba(125,211,252,0.85); transform: translateX(-1px); pointer-events: none; }
+        .follow-toggle { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: #bbb; cursor: pointer; user-select: none; white-space: nowrap; }
+        .follow-toggle input { accent-color: #7dd3fc; cursor: pointer; margin: 0; }
+        .follow-toggle.on { color: #7dd3fc; }
         .lang-switch {
             position: fixed; top: 16px; right: 16px; z-index: 300;
             background: #2a2a3c; color: #f5d76e;
@@ -189,7 +195,7 @@
                     </div>
                     <div class="field">
                         <label data-i18n="bpm">BPM</label>
-                        <input type="number" id="startBpm" value="80" min="40" max="200">
+                        <input type="number" id="startBpm" value="80" min="40" max="240">
                     </div>
                     <div class="field">
                         <label data-i18n="measures">总小节数（1-140）</label>
@@ -227,7 +233,7 @@
             <p class="sub" id="modeHint"></p>
 
             <div class="editor-wrap" id="pianoEditorWrap">
-                <div class="editor-scroll">
+                <div class="editor-scroll" id="pianoScroll">
                     <div class="editor" id="editor">
                         <div class="editor-inner">
                             <div class="pitch-labels" id="pitchLabels"></div>
@@ -244,10 +250,12 @@
             </div>
 
             <div class="piano-controls" id="pianoControls">
+                <div class="scroll-progress" id="pianoProgressTrack" title=""><div class="scroll-progress-mark" id="pianoProgressMark"></div></div>
                 <button class="btn btn-sm" id="pianoPlayBtn" disabled>▶ <span data-i18n="pianoPlayBtn">播放（钢琴音色）</span></button>
                 <button class="btn btn-outline btn-sm" id="pianoStopBtn" disabled data-i18n="pianoStopBtn">⏹ 停止</button>
                 <span class="play-pos" id="pianoPlayPos"></span>
                 <span class="bpm-ctl"><span data-i18n="bpm">BPM</span> <input type="number" id="pianoBpm" value="80" min="40" max="240"></span>
+                <label class="follow-toggle" id="pianoFollowLabel"><input type="checkbox" id="pianoFollow"><span data-i18n="followLabel">跟随播放</span></label>
                 <span class="ctrl-sep"></span>
                 <button class="btn btn-outline btn-sm" id="copyBtn" disabled data-i18n="copyBtn">⧉ 复制</button>
                 <button class="btn btn-outline btn-sm" id="pasteBtn" disabled data-i18n="pasteBtn">📋 粘贴</button>
@@ -284,7 +292,7 @@
                         <button class="btn btn-sm" id="downloadBtn" disabled data-i18n="downloadBtn">⬇ 下载 JPG</button>
                     </div>
                 </div>
-                <div class="tape-scroll">
+                <div class="tape-scroll" id="tapeScroll">
                     <div class="tape-canvas-wrap" id="tapeWrap">
                         <div class="empty-hint" id="tapeEmptyHint" data-i18n="tapeEmpty">编辑音符后，点击「生成30音纸带谱」</div>
                         <canvas id="tapeCanvas" style="display:none;"></canvas>
@@ -296,10 +304,12 @@
                     </div>
                 </div>
                 <div class="play-controls" id="playControls">
+                    <div class="scroll-progress" id="tapeProgressTrack" title=""><div class="scroll-progress-mark" id="tapeProgressMark"></div></div>
                     <button class="btn btn-sm" id="playBtn" disabled>▶ <span data-i18n="playBtn">试听旋律</span></button>
                     <button class="btn btn-outline btn-sm" id="stopBtn" disabled data-i18n="stopBtn">⏹ 停止</button>
                     <span class="play-pos" id="playPos"></span>
                     <span class="bpm-ctl"><span data-i18n="bpm">BPM</span> <input type="number" id="playBpm" value="80" min="40" max="240"></span>
+                    <label class="follow-toggle" id="tapeFollowLabel"><input type="checkbox" id="tapeFollow"><span data-i18n="followLabel">跟随播放</span></label>
                     <span class="play-tip" data-i18n="playTip">点击纸带指定播放起点</span>
                 </div>
             </div>
@@ -423,6 +433,7 @@
                     copyBtn: '⧉ 复制',
                     pasteBtn: '📋 粘贴',
                     pianoTip: '点击上方小节刻度定位进度条 · 框选音符后可复制粘贴 · 空格键播放/停止',
+                    followLabel: '跟随播放',
                     pianoPlayBtn: '播放（钢琴音色）',
                     pianoStopBtn: '⏹ 停止',
                     copyDone: '已复制 {n} 个音符，点击刻度定位后粘贴',
@@ -545,6 +556,7 @@
                     copyBtn: '⧉ Copy',
                     pasteBtn: '📋 Paste',
                     pianoTip: 'Click the ruler above to move the cursor · box-select notes to copy/paste · Space to play/stop',
+                    followLabel: 'Follow',
                     pianoPlayBtn: 'Play (piano tone)',
                     pianoStopBtn: '⏹ Stop',
                     copyDone: 'Copied {n} notes — move the cursor, then paste',
@@ -740,6 +752,7 @@
             let isPlaying = false;
             let startHalfBeat = 0;       // click-selected start position (in half-beats)
             let scheduledOscs = [];
+            let followTape = false;      // tape preview camera follow (default off)
 
             const startScreen = document.getElementById('startScreen');
             const editorScreen = document.getElementById('editorScreen');
@@ -768,6 +781,11 @@
             const startMark = document.getElementById('startMark');
             const playhead = document.getElementById('playhead');
             const noteFlash = document.getElementById('noteFlash');
+            const tapeScroll = document.getElementById('tapeScroll');
+            const tapeProgressTrack = document.getElementById('tapeProgressTrack');
+            const tapeProgressMark = document.getElementById('tapeProgressMark');
+            const tapeFollow = document.getElementById('tapeFollow');
+            const tapeFollowLabel = document.getElementById('tapeFollowLabel');
 
             /* ===== piano-roll cursor / copy-paste / piano playback state ===== */
             const pianoCursor = document.getElementById('pianoCursor');
@@ -784,6 +802,73 @@
             let pianoTimers = [];           // scheduled oscillators for piano playback
             let pianoRaf = null;
             let isPianoPlaying = false;
+            let followPiano = false;      // piano-roll camera follow (default off)
+            const pianoScroll = document.getElementById('pianoScroll');
+            const pianoProgressTrack = document.getElementById('pianoProgressTrack');
+            const pianoProgressMark = document.getElementById('pianoProgressMark');
+            const pianoFollow = document.getElementById('pianoFollow');
+            const pianoFollowLabel = document.getElementById('pianoFollowLabel');
+
+            /* ===== shared: scroll progress rail + follow camera ===== */
+            function setScrollProgress(track, mark, hb) {
+                if (!track || !mark) return;
+                const total = Math.max(1, state.totalHalfBeats);
+                const ratio = Math.max(0, Math.min(1, hb / total));
+                mark.style.left = (ratio * 100) + '%';
+            }
+
+            function centerScrollOn(scrollEl, targetEl) {
+                if (!scrollEl || !targetEl) return;
+                const sr = scrollEl.getBoundingClientRect();
+                const tr = targetEl.getBoundingClientRect();
+                if (!sr.width) return;
+                const x = scrollEl.scrollLeft + (tr.left - sr.left);
+                const max = Math.max(0, scrollEl.scrollWidth - sr.width);
+                const next = Math.max(0, Math.min(max, x - sr.width / 2));
+                if (Math.abs(next - scrollEl.scrollLeft) > 0.5) scrollEl.scrollLeft = next;
+            }
+
+            function bindFollowToggle(chk, label, onToggle) {
+                if (!chk) return;
+                chk.checked = false;
+                if (label) label.classList.remove('on');
+                chk.addEventListener('change', function () {
+                    const on = !!chk.checked;
+                    if (label) label.classList.toggle('on', on);
+                    if (onToggle) onToggle(on);
+                });
+            }
+
+            function resetFollowToggles() {
+                followPiano = false;
+                followTape = false;
+                if (pianoFollow) pianoFollow.checked = false;
+                if (tapeFollow) tapeFollow.checked = false;
+                if (pianoFollowLabel) pianoFollowLabel.classList.remove('on');
+                if (tapeFollowLabel) tapeFollowLabel.classList.remove('on');
+            }
+
+            // BPM 三处输入框（起始页 / 钢琴窗 / 纸带试听）统一同步到 state.bpm 并存草稿
+            function syncBpmInputs(bpm) {
+                const v = Math.max(40, Math.min(240, parseInt(bpm, 10) || 80));
+                if (pianoBpm) pianoBpm.value = v;
+                if (playBpm) playBpm.value = v;
+                const sb = document.getElementById('startBpm');
+                if (sb) sb.value = v;
+                return v;
+            }
+
+            function commitBpm(raw, changedEl) {
+                let v = parseInt(raw, 10);
+                if (isNaN(v) || v < 40 || v > 240) {
+                    v = Math.max(40, Math.min(240, state.bpm || 80));
+                    if (changedEl) changedEl.value = v;
+                    showToast(t('playBpmRange'), true);
+                }
+                state.bpm = v;
+                syncBpmInputs(v);
+                saveDraft();
+            }
 
             document.getElementById('enterBtn').addEventListener('click', function() {
                 const ts = document.getElementById('startTimeSig').value;
@@ -805,7 +890,7 @@
 
                 state.timeSig = ts;
                 state.bpm = bpm;
-                document.getElementById('playBpm').value = bpm;
+                syncBpmInputs(bpm);
                 state.totalMeasures = measures;
                 state.mode = mode;
 
@@ -970,7 +1055,7 @@
                 pitchList = pl;
                 state.timeSig = ts;
                 state.bpm = bpm;
-                document.getElementById('playBpm').value = bpm;
+                syncBpmInputs(bpm);
                 state.totalMeasures = measures;
                 state.mode = mode;
                 state.beatsPerMeasure = beatsPerMeasure;
@@ -1791,6 +1876,7 @@
                 if (!pianoCursor) return;
                 pianoCursor.style.left = (pianoCursorHb * pianoCellWidth()) + 'px';
                 pianoCursor.style.display = (state.mode === 'piano') ? 'block' : 'none';
+                setScrollProgress(pianoProgressTrack, pianoProgressMark, pianoCursorHb);
                 const mb = hbToMeasureBeat(pianoCursorHb);
                 pianoPlayPos.textContent = t('cursorPos', { m: mb.m, b: mb.b });
             }
@@ -1808,6 +1894,8 @@
             function resetPianoSession() {
                 if (isPianoPlaying) stopPianoPlayback(true);
                 pianoCursorHb = 0;
+                resetFollowToggles();
+                setScrollProgress(pianoProgressTrack, pianoProgressMark, 0);
                 noteClipboard = null;
                 if (copyBtn) copyBtn.disabled = true;
                 if (pasteBtn) pasteBtn.disabled = true;
@@ -1940,6 +2028,8 @@
                 }
                 pianoPlayhead.style.left = (curHb * pianoCellWidth()) + 'px';
                 pianoPlayhead.style.display = 'block';
+                setScrollProgress(pianoProgressTrack, pianoProgressMark, curHb);
+                if (followPiano) centerScrollOn(pianoScroll, pianoPlayhead);
                 clearPlayingHighlights();
                 const bars = rowsContainer.querySelectorAll('.note-bar');
                 for (let i = 0; i < notes.length; i++) {
@@ -1996,6 +2086,14 @@
             }
 
             // wire up add-measure + piano controls
+            bindFollowToggle(pianoFollow, pianoFollowLabel, function(on) {
+                followPiano = on;
+                if (on && isPianoPlaying) centerScrollOn(pianoScroll, pianoPlayhead);
+            });
+            bindFollowToggle(tapeFollow, tapeFollowLabel, function(on) {
+                followTape = on;
+                if (on && isPlaying) centerScrollOn(tapeScroll, playhead);
+            });
             document.getElementById('addMeasureBtn').addEventListener('click', addMeasure);
             timeRulerEl.addEventListener('click', function(e) {
                 if (state.mode !== 'piano') return;
@@ -2007,12 +2105,7 @@
             pianoPlayBtn.addEventListener('click', beginPianoPlayback);
             pianoStopBtn.addEventListener('click', function() { stopPianoPlayback(false); });
             pianoBpm.addEventListener('change', function() {
-                let v = parseInt(pianoBpm.value, 10);
-                if (isNaN(v) || v < 40 || v > 240) {
-                    v = Math.max(40, Math.min(240, state.bpm || 80));
-                    pianoBpm.value = v;
-                    showToast(t('playBpmRange'), true);
-                }
+                commitBpm(pianoBpm.value, pianoBpm);
             });
 
             function getCellElement(pitchIdx, hb) {
@@ -2871,6 +2964,8 @@
                     const x = tapeGeom.leftMargin + curHb * tapeGeom.halfBeatWidth;
                     playhead.style.left = x + 'px';
                     playhead.style.display = 'block';
+                    setScrollProgress(tapeProgressTrack, tapeProgressMark, curHb);
+                    if (followTape) centerScrollOn(tapeScroll, playhead);
                     // flash the note closest to current position (within this half-beat)
                     let hit = null;
                     for (let i = 0; i < playNotes.length; i++) {
@@ -2950,6 +3045,7 @@
                 const x = tapeGeom.leftMargin + hb * tapeGeom.halfBeatWidth;
                 startMark.style.left = x + 'px';
                 startMark.style.display = 'block';
+                setScrollProgress(tapeProgressTrack, tapeProgressMark, hb);
                 updatePlayPos(hb, false);
             }
 
@@ -2957,12 +3053,7 @@
             playBtn.addEventListener('click', beginPlayback);
             stopBtn.addEventListener('click', function() { stopPlayback(false); });
             playBpm.addEventListener('change', function() {
-                let v = parseInt(playBpm.value, 10);
-                if (isNaN(v) || v < 40 || v > 240) {
-                    v = Math.max(40, Math.min(240, state.bpm || 80));
-                    playBpm.value = v;
-                    showToast(t('playBpmRange'), true);
-                }
+                commitBpm(playBpm.value, playBpm);
             });
             playOverlay.addEventListener('click', function(e) {
                 if (!tapeReady) return;
@@ -2983,6 +3074,7 @@
                 tapeGeom = null;
                 startHalfBeat = 0;
                 startMark.style.display = 'none';
+                setScrollProgress(tapeProgressTrack, tapeProgressMark, 0);
                 playOverlay.classList.add('disabled');
                 playBtn.disabled = true;
                 stopBtn.disabled = true;
