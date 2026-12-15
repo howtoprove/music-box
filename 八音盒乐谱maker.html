@@ -741,6 +741,7 @@
             let moveState = null;       // active whole-note drag session
             let selectedNotes = new Set();  // keys "pitchIdx:hb" of picked notes
             let boxState = null;        // active marquee (box) selection session
+            let boxAutoRaf = null;      // rAF handle for edge auto-scroll during marquee
             let suppressCellClick = false; // prevent click-to-place right after a marquee drag
 
             /* ===== playback preview state ===== */
@@ -1775,22 +1776,18 @@
                 return rect;
             }
 
-            function onRowsMouseDown(e) {
-                if (e.button !== 0) return;
-                if (e.target.closest && e.target.closest('.note-bar')) return; // bar has its own handler
-                const rect = ensureSelectionRect();
-                const cr = rowsContainer.getBoundingClientRect();
-                boxState = { startX: e.clientX - cr.left, startY: e.clientY - cr.top,
-                    curX: e.clientX - cr.left, curY: e.clientY - cr.top, additive: e.shiftKey, rect: rect };
-                document.addEventListener('mousemove', onBoxMove);
-                document.addEventListener('mouseup', onBoxUp);
+            // 框选时鼠标靠近可视区左右边缘 -> 自动横向滚动，便于框选更多音符
+            const BOX_EDGE_ZONE = 36;   // 触发边缘滚动的像素宽度
+            const BOX_EDGE_SPEED = 12;  // 每帧滚动像素
+
+            function activePianoScrollEl() {
+                if (pianoScroll && pianoScroll.scrollWidth > pianoScroll.clientWidth + 1) return pianoScroll;
+                if (pianoEditorWrap && pianoEditorWrap.scrollWidth > pianoEditorWrap.clientWidth + 1) return pianoEditorWrap;
+                return null;
             }
 
-            function onBoxMove(e) {
+            function renderBoxSelection() {
                 if (!boxState) return;
-                const cr = rowsContainer.getBoundingClientRect();
-                boxState.curX = e.clientX - cr.left;
-                boxState.curY = e.clientY - cr.top;
                 const left = Math.min(boxState.startX, boxState.curX);
                 const top = Math.min(boxState.startY, boxState.curY);
                 const w = Math.abs(boxState.curX - boxState.startX);
@@ -1802,9 +1799,59 @@
                 boxState.rect.style.height = h + 'px';
             }
 
+            function boxEdgeAutoScroll() {
+                if (!boxState) { boxAutoRaf = null; return; }
+                const sc = activePianoScrollEl();
+                if (sc && typeof boxState.clientX === 'number') {
+                    const r = sc.getBoundingClientRect();
+                    let delta = 0;
+                    if (boxState.clientX <= r.left + BOX_EDGE_ZONE) {
+                        delta = -BOX_EDGE_SPEED;
+                    } else if (boxState.clientX >= r.right - BOX_EDGE_ZONE) {
+                        delta = BOX_EDGE_SPEED;
+                    }
+                    if (delta !== 0) {
+                        const maxScroll = Math.max(0, sc.scrollWidth - sc.clientWidth);
+                        const next = Math.max(0, Math.min(maxScroll, sc.scrollLeft + delta));
+                        if (next !== sc.scrollLeft) {
+                            sc.scrollLeft = next;
+                            // startX 是内容坐标，保持不变；终点随内容滚动而右移/左移，选区得以扩大
+                            const cr = rowsContainer.getBoundingClientRect();
+                            boxState.curX = boxState.clientX - cr.left;
+                            renderBoxSelection();
+                        }
+                    }
+                }
+                boxAutoRaf = requestAnimationFrame(boxEdgeAutoScroll);
+            }
+
+            function onRowsMouseDown(e) {
+                if (e.button !== 0) return;
+                if (e.target.closest && e.target.closest('.note-bar')) return; // bar has its own handler
+                const rect = ensureSelectionRect();
+                const cr = rowsContainer.getBoundingClientRect();
+                boxState = { clientX: e.clientX, clientY: e.clientY,
+                    startX: e.clientX - cr.left, startY: e.clientY - cr.top,
+                    curX: e.clientX - cr.left, curY: e.clientY - cr.top, additive: e.shiftKey, rect: rect };
+                document.addEventListener('mousemove', onBoxMove);
+                document.addEventListener('mouseup', onBoxUp);
+                if (!boxAutoRaf) boxAutoRaf = requestAnimationFrame(boxEdgeAutoScroll);
+            }
+
+            function onBoxMove(e) {
+                if (!boxState) return;
+                boxState.clientX = e.clientX;
+                boxState.clientY = e.clientY;
+                const cr = rowsContainer.getBoundingClientRect();
+                boxState.curX = e.clientX - cr.left;
+                boxState.curY = e.clientY - cr.top;
+                renderBoxSelection();
+            }
+
             function onBoxUp(e) {
                 document.removeEventListener('mousemove', onBoxMove);
                 document.removeEventListener('mouseup', onBoxUp);
+                if (boxAutoRaf) { cancelAnimationFrame(boxAutoRaf); boxAutoRaf = null; }
                 if (!boxState) return;
                 const bs = boxState;
                 boxState = null;
@@ -2626,13 +2673,15 @@
 
                 const totalHalfBeats = state.totalHalfBeats;
                 const totalPitchRows = pitchList.length;
+                // 最后一根横线与最底音符行（.4）重合，其下方不再多画一行空白封边（与顶部对称）
+                const lastLineRow = totalPitchRows - 1;
 
                 // 优先维持 2x 画布分辨率，避免长谱从 57 小节起字体突然变糊。
                 const SAFE_CANVAS_SIDE = 16384;
                 const PREFERRED_CANVAS_SIDE = 32767;
                 const DESIRED_HALF_BEAT_WIDTH = 18;
                 const MIN_HALF_BEAT_WIDTH = 7;
-                const cssHeight = topMargin + totalPitchRows * rowHeight + bottomMargin;
+                const cssHeight = topMargin + lastLineRow * rowHeight + bottomMargin;
 
                 function tryCanvasSize(w, h) {
                     const iw = Math.floor(w), ih = Math.floor(h);
@@ -2686,15 +2735,22 @@
                 ctx.fillStyle = '#f5f0e6';
                 ctx.fillRect(0, 0, cssWidth, cssHeight);
 
-                ctx.strokeStyle = '#d0c8b8';
-                ctx.lineWidth = 1;
-                for (let r = 0; r <= totalPitchRows; r++) {
+                // 横向网格：以最底下一行音符所在横线为第 1 根，从下往上数第 6/12/18/24 根加粗
+                // 默认 30 行时对应 r=24/18/12/6（y=514/394/274/154），每两根之间隔 5 根细线
+                // 第 1 行音符（.4 / F3）保留，不再删除
+                for (let r = 0; r <= lastLineRow; r++) {
                     const y = topMargin + r * rowHeight;
+                    const lineFromBottomRow = totalPitchRows - r; // 最底音符行为第 1 根
+                    const isGroupLine = (lineFromBottomRow === 6 || lineFromBottomRow === 12 || lineFromBottomRow === 18 || lineFromBottomRow === 24);
+                    ctx.strokeStyle = isGroupLine ? '#9c8c78' : '#d0c8b8';
+                    ctx.lineWidth = isGroupLine ? 2 : 1;
                     ctx.beginPath();
                     ctx.moveTo(leftMargin, y);
                     ctx.lineTo(leftMargin + totalHalfBeats * halfBeatWidth, y);
                     ctx.stroke();
                 }
+                ctx.strokeStyle = '#d0c8b8';
+                ctx.lineWidth = 1;
 
                 for (let hb = 0; hb <= totalHalfBeats; hb++) {
                     const x = leftMargin + hb * halfBeatWidth;
@@ -2717,7 +2773,7 @@
 
                     ctx.beginPath();
                     ctx.moveTo(x, topMargin);
-                    ctx.lineTo(x, topMargin + totalPitchRows * rowHeight);
+                    ctx.lineTo(x, topMargin + lastLineRow * rowHeight);
                     ctx.stroke();
                     ctx.setLineDash([]);
                 }
