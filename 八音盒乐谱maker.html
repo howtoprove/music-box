@@ -109,8 +109,23 @@
         .preview-section { background: #2a2a3c; border-radius: 12px; padding: 20px; }
         .preview-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 10px; }
         .preview-header h2 { font-weight: 400; font-size: 17px; color: #f5d76e; letter-spacing: 1px; }
-        .preview-actions { display: flex; gap: 10px; align-items: center; }
+        .preview-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
         .preview-meta { font-size: 12px; color: #888; }
+        .fs-only { display: none !important; }
+        body.fs-save .fs-only { display: inline-block !important; }
+        .save-target {
+            display: inline-block; align-self: center;
+            font-size: 12px; font-weight: 600; letter-spacing: 0.3px; line-height: 1.5;
+            color: #ffe08a;
+            background: linear-gradient(180deg, rgba(245, 215, 110, 0.16), rgba(245, 215, 110, 0.07));
+            border: 1px solid rgba(245, 215, 110, 0.42);
+            border-radius: 999px;
+            padding: 3px 12px;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+            max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .save-target:empty { display: none; }
+        .row .save-target { align-self: center; }
         .tape-scroll { overflow-x: auto; background: #f5f0e6; border-radius: 8px; padding: 12px 0; border: 1px solid #555; }
         .tape-canvas-wrap { position: relative; display: inline-block; min-width: 100%; }
         canvas { display: block; image-rendering: crisp-edges; }
@@ -280,7 +295,9 @@
                     <button class="btn btn-outline btn-sm" id="clearNotesBtn" data-i18n="clearNotesBtn">清空当前音符</button>
                     <button class="btn btn-outline btn-sm" id="clearTapeBtn" data-i18n="clearTapeBtn">清空纸带</button>
                     <button class="btn btn-outline btn-sm" id="saveProjectBtn" data-i18n="saveProjectBtn">💾 保存工程</button>
+                    <button class="btn btn-outline btn-sm fs-only" id="saveProjectAsBtn" data-i18n="saveAsBtn">📄 另存为</button>
                     <button class="btn btn-outline btn-sm" id="openProjectEditorBtn" data-i18n="openProjectEditorBtn">📂 打开工程</button>
+                    <span class="save-target" id="projectTarget"></span>
                     <button class="btn" id="generateBtn" data-i18n="generateBtn">🎼 生成30音纸带谱</button>
                     <span class="status" id="statusText" data-i18n="ready">就绪</span>
                 </div>
@@ -292,7 +309,11 @@
                     <div class="preview-actions">
                         <span class="preview-meta" id="previewMeta"></span>
                         <button class="btn btn-sm" id="downloadBtn" disabled data-i18n="downloadBtn">⬇ 下载 JPG</button>
+                        <button class="btn btn-outline btn-sm fs-only" id="downloadJpgAsBtn" disabled data-i18n="saveAsBtn">📄 另存为</button>
+                        <span class="save-target" id="jpgTarget"></span>
                         <button class="btn btn-sm" id="downloadPdfBtn" disabled data-i18n="downloadPdfBtn">⬇ 下载 PDF（1:1打印）</button>
+                        <button class="btn btn-outline btn-sm fs-only" id="downloadPdfAsBtn" disabled data-i18n="saveAsBtn">📄 另存为</button>
+                        <span class="save-target" id="pdfTarget"></span>
                     </div>
                 </div>
                 <div class="tape-scroll" id="tapeScroll">
@@ -432,6 +453,17 @@
                     discardDraftBtn: '忽略草稿',
                     projectSaved: '工程已保存为文件',
                     projectLoaded: '工程已打开',
+                    saveAsBtn: '📄 另存为',
+                    currentFile: '当前文件：',
+                    savedTo: '已保存：{name}',
+                    overwrittenTo: '已覆盖保存：{name}',
+                    saveFail: '保存失败：',
+                    saveLost: '无法写入上次的文件 {name}（可能已被移动或删除），请用「另存为」重新选择位置',
+                    overwriteTip: '再次点击将直接覆盖：{name}',
+                    pickTip: '选择保存位置与文件名',
+                    fileTypeProject: '八音盒工程文件',
+                    fileTypeJpg: 'JPG 图片',
+                    fileTypePdf: 'PDF 文档',
                     draftRestored: '已恢复上次的草稿',
                     draftDiscarded: '草稿已忽略并清除',
                     projectInvalid: '文件格式不正确或已损坏，无法打开',
@@ -563,6 +595,17 @@
                     discardDraftBtn: 'Discard draft',
                     projectSaved: 'Project saved to a file',
                     projectLoaded: 'Project opened',
+                    saveAsBtn: '📄 Save as',
+                    currentFile: 'Current file: ',
+                    savedTo: 'Saved: {name}',
+                    overwrittenTo: 'Overwritten: {name}',
+                    saveFail: 'Save failed: ',
+                    saveLost: 'Could not write to the previous file {name} (it may have been moved or deleted). Use “Save as” to pick a new location.',
+                    overwriteTip: 'Click again to overwrite: {name}',
+                    pickTip: 'Choose save location and file name',
+                    fileTypeProject: 'Music box project',
+                    fileTypeJpg: 'JPG image',
+                    fileTypePdf: 'PDF document',
                     draftRestored: 'Last draft restored',
                     draftDiscarded: 'Draft discarded and cleared',
                     projectInvalid: 'Invalid or corrupted file — cannot open',
@@ -667,6 +710,7 @@
                     pianoPlayPos.textContent = t('cursorPos', { m: mb.m, b: mb.b });
                 }
                 if (typeof refreshDraftBanner === 'function') refreshDraftBanner();
+                updateSaveTargets();
             }
 
             const langBtn = document.getElementById('langSwitch');
@@ -792,6 +836,123 @@
             const generateBtn = document.getElementById('generateBtn');
             const downloadBtn = document.getElementById('downloadBtn');
             const downloadPdfBtn = document.getElementById('downloadPdfBtn');
+            const saveProjectAsBtn = document.getElementById('saveProjectAsBtn');
+            const downloadJpgAsBtn = document.getElementById('downloadJpgAsBtn');
+            const downloadPdfAsBtn = document.getElementById('downloadPdfAsBtn');
+
+            /* ===== 覆盖保存 / 另存为（File System Access API；不支持时回退浏览器下载） ===== */
+            const HAS_FS_SAVE = typeof window !== 'undefined' && typeof window.showSaveFilePicker === 'function';
+            const saveTargets = { project: null, jpg: null, pdf: null };   // { handle, name }
+            if (HAS_FS_SAVE) document.body.classList.add('fs-save');
+
+            function updateSaveTargets() {
+                const defs = [
+                    ['project', 'projectTarget', 'saveProjectBtn', 'saveProjectAsBtn'],
+                    ['jpg', 'jpgTarget', 'downloadBtn', 'downloadJpgAsBtn'],
+                    ['pdf', 'pdfTarget', 'downloadPdfBtn', 'downloadPdfAsBtn']
+                ];
+                for (let i = 0; i < defs.length; i++) {
+                    const d = defs[i];
+                    const entry = saveTargets[d[0]];
+                    const span = document.getElementById(d[1]);
+                    const mainBtn = document.getElementById(d[2]);
+                    const asBtn = document.getElementById(d[3]);
+                    if (span) {
+                        span.textContent = entry ? (t('currentFile') + entry.name) : '';
+                        span.title = entry ? t('overwriteTip', { name: entry.name }) : '';
+                    }
+                    if (mainBtn) mainBtn.title = entry ? t('overwriteTip', { name: entry.name }) : (HAS_FS_SAVE ? t('pickTip') : '');
+                    if (asBtn) asBtn.title = t('pickTip');
+                }
+            }
+
+            function clearSaveTargets() {
+                saveTargets.project = null;
+                saveTargets.jpg = null;
+                saveTargets.pdf = null;
+                updateSaveTargets();
+            }
+
+            function sanitizeFilename(name) {
+                // 原生保存对话框的 suggestedName 不接受路径分隔符等非法字符
+                const s = String(name || 'file').replace(/[\\/:*?"<>|]+/g, '-').replace(/^\.+/, '').trim();
+                return s || 'file';
+            }
+
+            function buildPickerTypes(filename) {
+                const lower = String(filename || '').toLowerCase();
+                if (lower.slice(-4) === '.pdf') return [{ description: t('fileTypePdf'), accept: { 'application/pdf': ['.pdf'] } }];
+                if (lower.slice(-4) === '.jpg' || lower.slice(-5) === '.jpeg') return [{ description: t('fileTypeJpg'), accept: { 'image/jpeg': ['.jpg', '.jpeg'] } }];
+                return [{ description: t('fileTypeProject'), accept: { 'application/json': ['.mbx'] } }];
+            }
+
+            async function writeHandleData(handle, data) {
+                const w = await handle.createWritable();
+                try {
+                    await w.write(data);
+                    await w.close();
+                } catch (err) {
+                    try { await w.abort(); } catch (_) {}
+                    throw err;
+                }
+            }
+
+            // 统一保存入口：支持文件系统 API 时绑定并覆盖同一文件，否则返回 unsupported 交给原下载逻辑
+            async function saveBlobWithPicker(kind, blob, filename, forceSaveAs) {
+                if (!HAS_FS_SAVE) return { status: 'unsupported' };
+                const prev = saveTargets[kind];
+                const reuse = !forceSaveAs && !!prev;
+                let handle = reuse ? prev.handle : null;
+                const safeName = sanitizeFilename(filename);
+                if (!handle) {
+                    try {
+                        handle = await window.showSaveFilePicker({
+                            suggestedName: safeName,
+                            types: buildPickerTypes(safeName)
+                        });
+                    } catch (err) {
+                        if (err && err.name === 'AbortError') return { status: 'canceled' };
+                        // 环境禁止弹窗（受限 iframe / 无用户手势等）→ 回退浏览器默认下载
+                        return { status: 'unsupported' };
+                    }
+                }
+                try {
+                    await writeHandleData(handle, blob);
+                } catch (err) {
+                    if (reuse) {
+                        saveTargets[kind] = null;
+                        updateSaveTargets();
+                        return { status: 'error', message: t('saveLost', { name: prev.name }) };
+                    }
+                    return { status: 'error', message: t('saveFail') + ((err && err.message) ? err.message : String(err)) };
+                }
+                const name = handle.name || safeName;
+                saveTargets[kind] = { handle: handle, name: name };
+                updateSaveTargets();
+                return { status: reuse ? 'overwritten' : 'saved', name: name };
+            }
+
+            // 返回 true 表示已由文件系统 API 处理（成功/取消/失败），false 表示应走浏览器默认下载
+            function handlePickerSaveResult(res) {
+                if (res.status === 'saved') { showToast(t('savedTo', { name: res.name })); return true; }
+                if (res.status === 'overwritten') { showToast(t('overwrittenTo', { name: res.name })); return true; }
+                if (res.status === 'canceled') return true;
+                if (res.status === 'error') { showToast(res.message, true); return true; }
+                return false;
+            }
+
+            async function saveBlobOrFallback(kind, blob, filename, forceSaveAs, fallbackFn) {
+                const res = await saveBlobWithPicker(kind, blob, filename, forceSaveAs);
+                if (handlePickerSaveResult(res)) return;
+                fallbackFn();
+            }
+
+            function setExportButtons(ready) {
+                downloadBtn.disabled = !ready;
+                downloadPdfBtn.disabled = !ready;
+                if (downloadJpgAsBtn) downloadJpgAsBtn.disabled = !ready;
+                if (downloadPdfAsBtn) downloadPdfAsBtn.disabled = !ready;
+            }
             const toastEl = document.getElementById('toast');
             const undoBtn = document.getElementById('undoBtn');
             const redoBtn = document.getElementById('redoBtn');
@@ -932,6 +1093,7 @@
                 selectedNotes.clear();
                 suppressCellClick = false;
                 updateUndoRedoButtons();
+                clearSaveTargets();
 
                 startScreen.style.display = 'none';
                 editorScreen.style.display = 'block';
@@ -952,8 +1114,7 @@
                 }
 
                 generateBtn.disabled = false;
-                downloadBtn.disabled = true;
-                downloadPdfBtn.disabled = true;
+                setExportButtons(false);
                 tapeCanvas.style.display = 'none';
                 tapeEmptyHint.style.display = 'block';
                 tapeEmptyHint.textContent = t('tapeEmpty');
@@ -1100,6 +1261,7 @@
                 selectedNotes.clear();
                 suppressCellClick = false;
                 updateUndoRedoButtons();
+                clearSaveTargets();
 
                 // 同步初始设置表单，便于返回后继续沿用
                 document.getElementById('startTimeSig').value = ts;
@@ -1130,8 +1292,7 @@
                 }
 
                 generateBtn.disabled = false;
-                downloadBtn.disabled = true;
-                downloadPdfBtn.disabled = true;
+                setExportButtons(false);
                 tapeCanvas.style.display = 'none';
                 tapeEmptyHint.style.display = 'block';
                 tapeEmptyHint.textContent = t('tapeEmpty');
@@ -1203,11 +1364,15 @@
                 showToast(t('draftDiscarded'));
             });
 
-            document.getElementById('saveProjectBtn').addEventListener('click', function() {
+            async function saveProjectFile(forceSaveAs) {
                 const proj = snapshotProject();
                 const text = JSON.stringify(proj);
                 const blob = new Blob([text], { type: 'application/json' });
                 const filename = t('projectName', { ts: state.timeSig.replace('/', '-'), m: state.totalMeasures });
+                saveDraft();
+                const res = await saveBlobWithPicker('project', blob, filename, forceSaveAs);
+                if (handlePickerSaveResult(res)) return;
+                // 回退：浏览器默认下载
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.href = url;
@@ -1217,9 +1382,10 @@
                 a.click();
                 document.body.removeChild(a);
                 setTimeout(function() { URL.revokeObjectURL(url); }, 1500);
-                saveDraft();
                 showToast(t('projectSaved'));
-            });
+            }
+            document.getElementById('saveProjectBtn').addEventListener('click', function() { saveProjectFile(false); });
+            document.getElementById('saveProjectAsBtn').addEventListener('click', function() { saveProjectFile(true); });
 
             // 编辑区内任何交互后自动保存草稿（防丢），用防抖避免频繁写入
             let draftSaveTimer = null;
@@ -2930,8 +3096,7 @@
                 tapeReady = true;
                 tapeGenerated = true;
 
-                downloadBtn.disabled = false;
-                downloadPdfBtn.disabled = false;
+                setExportButtons(true);
                 generateBtn.disabled = true;
 
                 // save data + geometry for playback preview
@@ -3207,8 +3372,7 @@
                 tapeEmptyHint.style.display = 'block';
                 tapeEmptyHint.textContent = t('tapeEmpty');
                 previewMeta.textContent = '';
-                downloadBtn.disabled = true;
-                downloadPdfBtn.disabled = true;
+                setExportButtons(false);
                 stopPlayback(true);
                 playNotes = [];
                 tapeGeom = null;
@@ -3247,7 +3411,7 @@
                 checkAndGenerate(notes);
             });
 
-            downloadBtn.addEventListener('click', function() {
+            function exportJpgFile(forceSaveAs) {
                 if (!tapeReady) {
                     showToast(t('genFirst'), true);
                     return;
@@ -3274,10 +3438,12 @@
                 }
 
                 downloadBtn.disabled = true;
+                if (downloadJpgAsBtn) downloadJpgAsBtn.disabled = true;
                 downloadBtn.textContent = t('generating');
 
                 tapeCanvas.toBlob(function(blob) {
                     downloadBtn.disabled = false;
+                    if (downloadJpgAsBtn) downloadJpgAsBtn.disabled = false;
                     downloadBtn.textContent = t('downloadBtn');
 
                     if (!blob) {
@@ -3306,9 +3472,13 @@
                         } catch (e) {}
                     }
 
-                    fallbackDownloadBlob(blob, filename);
+                    saveBlobOrFallback('jpg', blob, filename, forceSaveAs, function() {
+                        fallbackDownloadBlob(blob, filename);
+                    });
                 }, 'image/jpeg', 0.95);
-            });
+            }
+            downloadBtn.addEventListener('click', function() { exportJpgFile(false); });
+            downloadJpgAsBtn.addEventListener('click', function() { exportJpgFile(true); });
 
             function fallbackDownloadBlob(blob, filename, doneKey) {
                 const url = URL.createObjectURL(blob);
@@ -3537,7 +3707,7 @@
                 return assemblePdf(built.streams, built.images);
             }
 
-            downloadPdfBtn.addEventListener('click', function() {
+            async function exportPdfFile(forceSaveAs) {
                 if (!tapeReady) {
                     showToast(t('genFirst'), true);
                     return;
@@ -3548,11 +3718,15 @@
                     for (let i = 0; i < pdfStr.length; i++) bytes[i] = pdfStr.charCodeAt(i) & 0xff;
                     const blob = new Blob([bytes], { type: 'application/pdf' });
                     const filename = t('pdfFilename', { ts: state.timeSig, m: state.totalMeasures });
-                    fallbackDownloadBlob(blob, filename, 'pdfDownloaded');
+                    await saveBlobOrFallback('pdf', blob, filename, forceSaveAs, function() {
+                        fallbackDownloadBlob(blob, filename, 'pdfDownloaded');
+                    });
                 } catch (e) {
                     showToast(t('pdfGenFail') + e.message, true);
                 }
-            });
+            }
+            downloadPdfBtn.addEventListener('click', function() { exportPdfFile(false); });
+            downloadPdfAsBtn.addEventListener('click', function() { exportPdfFile(true); });
 
             function isIOS() {
                 return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
