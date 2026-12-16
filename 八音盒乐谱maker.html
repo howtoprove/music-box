@@ -290,6 +290,7 @@
                     <div class="preview-actions">
                         <span class="preview-meta" id="previewMeta"></span>
                         <button class="btn btn-sm" id="downloadBtn" disabled data-i18n="downloadBtn">⬇ 下载 JPG</button>
+                        <button class="btn btn-sm" id="downloadPdfBtn" disabled data-i18n="downloadPdfBtn">⬇ 下载 PDF（1:1打印）</button>
                     </div>
                 </div>
                 <div class="tape-scroll" id="tapeScroll">
@@ -359,7 +360,10 @@
                     jpHint: '空格位内输入简谱 · <code>#</code> 升号 · <code>b</code> 降号 · 左边点降八度 · 右边点升八度 · <code>0</code> 休止 · 以 4 为中央组<br>💡 同一拍要同时演奏多个音？点击小节右侧的 <code>＋</code> 增加声部（最多再增加 2 个），点击声部右侧的 <code>−</code> 删除该声部。每个声部都能独立输入音符，生成纸带时会合并在同一小节。',
                     backBtn: '← 返回设置', undoBtn: '↶ 撤销', redoBtn: '↷ 重做',
                     clearNotesBtn: '清空当前音符', clearTapeBtn: '清空纸带',
-                    generateBtn: '🎼 生成30音纸带谱', downloadBtn: '⬇ 下载 JPG',
+                    generateBtn: '🎼 生成30音纸带谱', downloadBtn: '⬇ 下载 JPG', downloadPdfBtn: '⬇ 下载 PDF（1:1打印）',
+                    pdfFilename: '八音盒纸带谱_1比1打印_{ts}_{m}小节.pdf',
+                    pdfDownloaded: 'PDF 已开始下载（A4横向 1:1）',
+                    pdfGenFail: '生成 PDF 失败：',
                     ready: '就绪', undone: '已撤销', redone: '已重做', cleared: '已清除',
                     clickCell: '点击放置 · 拖动尾部任意调长（松开对齐竖线）· 右键删除',
                     previewTitle: '📜 30音纸带谱',
@@ -482,7 +486,10 @@
                     jpHint: 'Enter jianpu in slots · <code>#</code> sharp · <code>b</code> flat · left dot lowers octave · right dot raises octave · <code>0</code> rest · 4 is middle octave<br>💡 Need multiple notes on the same beat? Click <code>+</code> at the right of a measure to add voices (up to 2 more), and <code>&minus;</code> at the right of a voice to remove it. Each voice can be edited independently and they merge into the same measure when generating the tape.',
                     backBtn: '← Back to settings', undoBtn: '↶ Undo', redoBtn: '↷ Redo',
                     clearNotesBtn: 'Clear notes', clearTapeBtn: 'Clear tape',
-                    generateBtn: '🎼 Generate tape score', downloadBtn: '⬇ Download JPG',
+                    generateBtn: '🎼 Generate tape score', downloadBtn: '⬇ Download JPG', downloadPdfBtn: '⬇ Download PDF (1:1 print)',
+                    pdfFilename: 'musicbox-tape_print_{ts}_{m}measures.pdf',
+                    pdfDownloaded: 'PDF download started (A4 landscape 1:1)',
+                    pdfGenFail: 'Failed to generate PDF: ',
                     ready: 'Ready', undone: 'Undone', redone: 'Redone', cleared: 'Cleared',
                     clickCell: 'Click to place · drag tail to resize (snaps to grid) · right-click to delete',
                     previewTitle: '📜 30-Note tape score',
@@ -630,6 +637,7 @@
                 // Buttons that get overwritten while running
                 if (tapeGenerated) {
                     downloadBtn.textContent = t('downloadBtn');
+                    downloadPdfBtn.textContent = t('downloadPdfBtn');
                 }
                 if (state && state.mode) {
                     modeHint.textContent = state.mode === 'piano' ? t('modeHintPiano') : t('modeHintJianpu');
@@ -771,6 +779,7 @@
             const previewMeta = document.getElementById('previewMeta');
             const generateBtn = document.getElementById('generateBtn');
             const downloadBtn = document.getElementById('downloadBtn');
+            const downloadPdfBtn = document.getElementById('downloadPdfBtn');
             const toastEl = document.getElementById('toast');
             const undoBtn = document.getElementById('undoBtn');
             const redoBtn = document.getElementById('redoBtn');
@@ -932,6 +941,7 @@
 
                 generateBtn.disabled = false;
                 downloadBtn.disabled = true;
+                downloadPdfBtn.disabled = true;
                 tapeCanvas.style.display = 'none';
                 tapeEmptyHint.style.display = 'block';
                 tapeEmptyHint.textContent = t('tapeEmpty');
@@ -1109,6 +1119,7 @@
 
                 generateBtn.disabled = false;
                 downloadBtn.disabled = true;
+                downloadPdfBtn.disabled = true;
                 tapeCanvas.style.display = 'none';
                 tapeEmptyHint.style.display = 'block';
                 tapeEmptyHint.textContent = t('tapeEmpty');
@@ -2669,19 +2680,24 @@
                 const topMargin = 34;
                 const bottomMargin = 10;
                 const leftMargin = 40;
-                const rowHeight = 20;
+                const BASE_ROW_HEIGHT = 20;
 
                 const totalHalfBeats = state.totalHalfBeats;
                 const totalPitchRows = pitchList.length;
                 // 最后一根横线与最底音符行（.4）重合，其下方不再多画一行空白封边（与顶部对称）
                 const lastLineRow = totalPitchRows - 1;
 
-                // 优先维持 2x 画布分辨率，避免长谱从 57 小节起字体突然变糊。
+                // 浏览器硬限制：画布宽超过 32767px 时绘制会静默失效（能设置 width，但内容全是空白）。
+                // 上限必须锁在 32767 以内；长谱优先降 dpr 保住大格子与清晰文字，再不够才等比压缩。
+                const MAX_CANVAS_SIDE = 32760;   // 32767 内留少量余量
                 const SAFE_CANVAS_SIDE = 16384;
-                const PREFERRED_CANVAS_SIDE = 32767;
-                const DESIRED_HALF_BEAT_WIDTH = 18;
+                // 1:1 打印比例：水平一格(半拍)=4mm，竖直一格(音高间隔)=57.5/29mm（29 格共 57.5mm）
+                // 基准行高 20px 对应 57.5/29mm，则半拍宽 = 20 * 4 / (57.5/29) ≈ 40px，格子恒为 2:1。
+                // 长谱放不下时按同一比例等比缩小宽和高，保证每个小格子始终是 2:1。
+                const DESIRED_HALF_BEAT_WIDTH = Math.round(BASE_ROW_HEIGHT * 4 / (57.5 / 29));
                 const MIN_HALF_BEAT_WIDTH = 7;
-                const cssHeight = topMargin + lastLineRow * rowHeight + bottomMargin;
+                let rowHeight = BASE_ROW_HEIGHT;
+                let cssHeight = topMargin + lastLineRow * rowHeight + bottomMargin;
 
                 function tryCanvasSize(w, h) {
                     const iw = Math.floor(w), ih = Math.floor(h);
@@ -2691,6 +2707,11 @@
                     } catch (e) { return false; }
                     return tapeCanvas.width === iw && tapeCanvas.height === ih;
                 }
+                // 宽高锁定 2:1：宽度一旦被压缩，高度同比跟随，比例永不失真
+                function syncCellRatio() {
+                    rowHeight = BASE_ROW_HEIGHT * halfBeatWidth / DESIRED_HALF_BEAT_WIDTH;
+                    cssHeight = topMargin + lastLineRow * rowHeight + bottomMargin;
+                }
 
                 let dpr = window.devicePixelRatio || 1;
                 if (dpr > 2) dpr = 2;
@@ -2698,33 +2719,27 @@
                 let halfBeatWidth = DESIRED_HALF_BEAT_WIDTH;
                 let cssWidth = leftMargin + totalHalfBeats * halfBeatWidth + 20;
 
-                // 先保留高 DPI，只在 32767px 画布上限放不下时才微调刻度
-                const maxCssForPreferred = Math.floor(PREFERRED_CANVAS_SIDE / dpr);
-                if (cssWidth > maxCssForPreferred) {
-                    halfBeatWidth = Math.max(MIN_HALF_BEAT_WIDTH, Math.floor((maxCssForPreferred - leftMargin - 20) / totalHalfBeats));
+                // 画布宽硬上限 32760（浏览器 32767 限制内留余量）。
+                // 清晰度优先：保留高 DPI 画布（不降到 1x），画布上限通过等比缩小格子来适配。
+                // 左侧音名已移除，无需为文字保留大格子；比例始终由 syncCellRatio() 锁定 2:1。
+                const maxCss = Math.floor(MAX_CANVAS_SIDE / dpr);
+                if (cssWidth > maxCss) {
+                    halfBeatWidth = Math.max(MIN_HALF_BEAT_WIDTH, Math.floor((maxCss - leftMargin - 20) / totalHalfBeats));
                     cssWidth = leftMargin + totalHalfBeats * halfBeatWidth + 20;
                 }
-
+                syncCellRatio();
                 let allocated = tryCanvasSize(cssWidth * dpr, cssHeight * dpr);
-                if (!allocated && dpr > 1) {
-                    // 浏览器拒绝高 DPI 画布时，退回 1x 原始刻度；仍放不下再缩到 16384px 安全上限
-                    dpr = 1;
-                    halfBeatWidth = DESIRED_HALF_BEAT_WIDTH;
-                    cssWidth = leftMargin + totalHalfBeats * halfBeatWidth + 20;
-                    if (cssWidth > SAFE_CANVAS_SIDE) {
-                        halfBeatWidth = Math.max(MIN_HALF_BEAT_WIDTH, Math.floor((SAFE_CANVAS_SIDE - leftMargin - 20) / totalHalfBeats));
-                        cssWidth = leftMargin + totalHalfBeats * halfBeatWidth + 20;
-                    }
-                    allocated = tryCanvasSize(cssWidth, cssHeight);
-                }
                 if (!allocated) {
+                    // 浏览器仍拒绝：退回 16384 安全上限
                     dpr = 1;
                     halfBeatWidth = Math.max(MIN_HALF_BEAT_WIDTH, Math.floor((SAFE_CANVAS_SIDE - leftMargin - 20) / totalHalfBeats));
                     cssWidth = leftMargin + totalHalfBeats * halfBeatWidth + 20;
+                    syncCellRatio();
                     tryCanvasSize(cssWidth, cssHeight);
                 }
 
-                const holeRadius = Math.max(2.5, Math.min(4, halfBeatWidth * 0.24));
+                // 孔按格子较短边等比缩放，长谱行高被压缩时不至于撑满整行
+                const holeRadius = Math.max(1.8, Math.min(4, Math.min(halfBeatWidth, rowHeight) * 0.24));
 
                 tapeCanvas.style.width = cssWidth + 'px';
                 tapeCanvas.style.height = cssHeight + 'px';
@@ -2818,30 +2833,10 @@
                     }
                 }
 
-                ctx.fillStyle = '#6a5a4a';
-                ctx.font = '10px "Courier New", monospace';
-                ctx.textAlign = 'right';
-                ctx.textBaseline = 'middle';
-                for (let r = 0; r < totalPitchRows; r++) {
-                    const y = topMargin + r * rowHeight;
-                    const p = pitchList[r];
-                    const tx = leftMargin - 8;
-                    ctx.fillText(p.simple, tx, y);
-                    // 八度点用 canvas 精确绘制：高八度在数字头顶，低八度在下方，与简谱记号一致
-                    const od = p.octaveDiff || 0;
-                    if (od !== 0) {
-                        const dotX = tx - 3;
-                        const dir = od > 0 ? -1 : 1;
-                        const cnt = Math.min(Math.abs(od), 3);
-                        ctx.beginPath();
-                        for (let k = 0; k < cnt; k++) {
-                            const dy = y + dir * (7 + k * 3.2);
-                            ctx.moveTo(dotX + 1.15, dy);
-                            ctx.arc(dotX, dy, 1.15, 0, Math.PI * 2);
-                        }
-                        ctx.fill();
-                    }
-                }
+                // 左侧音名已移除：长谱在高 DPI 下格子等比缩小，音名字体会缩到无法辨认，
+                // 且打印版 PDF 本就不含音名。这里不再绘制音名与八度点。
+                ctx.textAlign = 'left';
+                ctx.textBaseline = 'alphabetic';
 
                 tapeEmptyHint.style.display = 'none';
                 tapeCanvas.style.display = 'block';
@@ -2849,6 +2844,7 @@
                 tapeGenerated = true;
 
                 downloadBtn.disabled = false;
+                downloadPdfBtn.disabled = false;
                 generateBtn.disabled = true;
 
                 // save data + geometry for playback preview
@@ -3125,6 +3121,7 @@
                 tapeEmptyHint.textContent = t('tapeEmpty');
                 previewMeta.textContent = '';
                 downloadBtn.disabled = true;
+                downloadPdfBtn.disabled = true;
                 stopPlayback(true);
                 playNotes = [];
                 tapeGeom = null;
@@ -3224,7 +3221,7 @@
                 }, 'image/jpeg', 0.95);
             });
 
-            function fallbackDownloadBlob(blob, filename) {
+            function fallbackDownloadBlob(blob, filename, doneKey) {
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.href = url;
@@ -3241,7 +3238,7 @@
                 } else if (isIOS()) {
                     showToast(t('iosTip'));
                 } else {
-                    showToast(t('downloaded'));
+                    showToast(t(doneKey || 'downloaded'));
                 }
             }
 
@@ -3255,6 +3252,169 @@
                 document.body.removeChild(a);
                 showToast(t('downloaded'));
             }
+
+            // ============================================================
+            // 1:1 PDF 打印导出
+            // A4 横向页面；纸带横着打印，与屏幕预览/JPG 方向一致：
+            // 时间轴水平向右、音高轴竖直向下，从页面宽边（左上）开始。
+            // 从左往右把一行填满，再换下一行；整页填满换下一页。
+            // 真实比例：半拍(时间)=4mm，音高间隔=57.5/29 mm（29 格共 57.5mm）。
+            // 每条成品纸带宽 70mm = 音域 57.5mm + 上下各 6.25mm 空白；
+            // 相邻音域区间隔 12.5mm（2×6.25），虚线画在间隔中央，
+            // 沿虚线剪开后每条纸带正好 70mm、音域居中。
+            // 不画音孔的持续延长线；左侧音名放不下，也不写入音名文字。
+            // ============================================================
+            const PDF_MM = 72 / 25.4;                 // 1mm = 2.83465pt
+            const PDF_PAGE_W = 297 * PDF_MM;          // A4 横向 宽
+            const PDF_PAGE_H = 210 * PDF_MM;          // A4 横向 高
+            const PDF_MARGIN = 5 * PDF_MM;            // 左右留白（水平方向）
+            const PDF_CELL = 4 * PDF_MM;              // 一个半拍 = 4mm（水平，时间方向）
+            const PDF_ROW = (57.5 / 29) * PDF_MM;     // 一个音高间隔 ≈1.983mm（竖直，音高方向）
+            const PDF_TAPE_PAD = 6.25 * PDF_MM;       // 音域区上下空白（剪开后每边留 6.25mm）
+            const PDF_TAPE_GAP = 2 * PDF_TAPE_PAD;    // 相邻音域区间隔 = 12.5mm
+            const PDF_HOLE_R = 0.85 * PDF_MM;         // 孔半径 ≈1.7mm 直径
+
+            function pdfLayout() {
+                const bandRows = Math.max(1, pitchList.length - 1);
+                const bandH = bandRows * PDF_ROW;                 // 音域高度 = 57.5mm
+                const rowPitch = bandH + PDF_TAPE_GAP;            // 每条纸带占位 = 70mm
+                const availW = PDF_PAGE_W - 2 * PDF_MARGIN;
+                const availHPad = PDF_PAGE_H - 2 * PDF_TAPE_PAD;  // 竖直可用（上下各留 6.25mm）
+                const rows = Math.max(1, Math.floor((availHPad + PDF_TAPE_GAP) / rowPitch));
+                const hbPerRow = Math.max(1, Math.floor(availW / PDF_CELL));
+                const hbPerPage = rows * hbPerRow;
+                const total = state.totalHalfBeats;
+                return {
+                    bandRows: bandRows, bandH: bandH, rowPitch: rowPitch,
+                    availW: availW, availHPad: availHPad,
+                    rows: rows, hbPerRow: hbPerRow, hbPerPage: hbPerPage, total: total,
+                    pages: Math.max(1, Math.ceil(total / hbPerPage))
+                };
+            }
+
+            function buildPdfStreams() {
+                const L = pdfLayout();
+                const streams = [];
+                for (let p = 0; p < L.pages; p++) streams.push([]);
+                const add = (p, s) => { if (streams[p]) streams[p].push(s); };
+                const F = (v) => Number(v).toFixed(2);
+                const PY = (y) => PDF_PAGE_H - y;      // 画布顶坐标 → PDF 底坐标
+
+                // 网格：每行（一条横放纸带）一份
+                for (let p = 0; p < L.pages; p++) {
+                    const hbPageStart = p * L.hbPerPage;
+                    const hbPageEnd = Math.min(L.total, hbPageStart + L.hbPerPage);
+                    for (let r = 0; r < L.rows; r++) {
+                        const left = PDF_MARGIN;
+                        const top = PDF_TAPE_PAD + r * L.rowPitch;   // 音域区上边：距页顶 6.25 + 70r (mm)
+                        const rStart = hbPageStart + r * L.hbPerRow;
+                        if (rStart >= hbPageEnd) continue;   // 本行无内容，不画空网格
+                        const rEnd = Math.min(hbPageEnd, rStart + L.hbPerRow);
+                        const right = left + (rEnd - rStart) * PDF_CELL;
+
+                        // 音高线（水平）
+                        for (let row = 0; row <= L.bandRows; row++) {
+                            const y = top + row * PDF_ROW;
+                            const lfb = L.bandRows - row + 1;
+                            const thick = (lfb === 6 || lfb === 12 || lfb === 18 || lfb === 24);
+                            add(p, `${thick ? '0.55' : '0.82'} G ${thick ? 1.1 : 0.55} w ${F(left)} ${F(PY(y))} m ${F(right)} ${F(PY(y))} l S`);
+                        }
+                        // 时间线（竖直）
+                        for (let hb = rStart; hb <= rEnd; hb++) {
+                            const x = left + (hb - rStart) * PDF_CELL;
+                            const measure = hb % state.halfBeatsPerMeasure === 0;
+                            const beat = hb % 2 === 0;
+                            add(p, `${measure ? '0.45' : (beat ? '0.72' : '0.87')} G ${measure ? 1.1 : 0.5} w ${F(x)} ${F(PY(top))} m ${F(x)} ${F(PY(top + L.bandH))} l S`);
+                        }
+                    }
+
+                    // 剪切虚线：相邻两条纸带间隔的中央（距上下音域区各 6.25mm），横贯可打印宽度
+                    const dash = `${F(2 * PDF_MM)} ${F(2 * PDF_MM)}`;
+                    for (let r = 0; r < L.rows - 1; r++) {
+                        const y = (r + 1) * L.rowPitch;   // 距页顶 70、140 … mm
+                        add(p, `[${dash}] 0 d 0.45 G 0.6 w ${F(PDF_MARGIN)} ${F(PY(y))} m ${F(PDF_PAGE_W - PDF_MARGIN)} ${F(PY(y))} l S [] 0 d`);
+                    }
+                }
+
+                // 孔位（不画音孔的持续延长线）
+                const k = 0.552285 * PDF_HOLE_R;
+                for (const n of playNotes) {
+                    if (n.hb >= L.total) continue;
+                    const page = Math.floor(n.hb / L.hbPerPage);
+                    const idx = n.hb % L.hbPerPage;
+                    const r = Math.floor(idx / L.hbPerRow);
+                    const hbInRow = idx % L.hbPerRow;
+                    if (r >= L.rows) continue;
+                    const left = PDF_MARGIN;
+                    const top = PDF_TAPE_PAD + r * L.rowPitch;
+                    // 与屏幕预览一致：孔打在音高线×时间线的格线交点（格点）
+                    const hx = left + hbInRow * PDF_CELL;
+                    const hy = PY(top + n.pitchIdx * PDF_ROW);
+
+                    add(page, `0 0 0 rg ${F(hx)} ${F(hy + PDF_HOLE_R)} m ` +
+                        `${F(hx + k)} ${F(hy + PDF_HOLE_R)} ${F(hx + PDF_HOLE_R)} ${F(hy + k)} ${F(hx + PDF_HOLE_R)} ${F(hy)} c ` +
+                        `${F(hx + PDF_HOLE_R)} ${F(hy - k)} ${F(hx + k)} ${F(hy - PDF_HOLE_R)} ${F(hx)} ${F(hy - PDF_HOLE_R)} c ` +
+                        `${F(hx - k)} ${F(hy - PDF_HOLE_R)} ${F(hx - PDF_HOLE_R)} ${F(hy - k)} ${F(hx - PDF_HOLE_R)} ${F(hy)} c ` +
+                        `${F(hx - PDF_HOLE_R)} ${F(hy + k)} ${F(hx - k)} ${F(hy + PDF_HOLE_R)} ${F(hx)} ${F(hy + PDF_HOLE_R)} c h f`);
+                }
+                return streams.map((s) => s.join('\n'));
+            }
+
+            function assemblePdf(streams) {
+                const n = streams.length;
+                const totalObjs = 2 + 2 * n;
+                const objs = new Array(totalObjs + 1);
+                objs[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+                const kids = [];
+                for (let i = 0; i < n; i++) kids.push((3 + 2 * i) + ' 0 R');
+                objs[2] = `<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${n} >>`;
+                streams.forEach((s, i) => {
+                    const pObj = 3 + 2 * i;
+                    const cObj = 4 + 2 * i;
+                    // /ProcSet 声明本页用到的绘图操作符族；空资源字典会让 Word 的严格解析器解析错乱。
+                    objs[pObj] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${F2(PDF_PAGE_W)} ${F2(PDF_PAGE_H)}] /Resources << /ProcSet [/PDF] >> /Contents ${cObj} 0 R >>`;
+                    // 用 q/Q 包裹并显式重置图形状态，避免 Word 重排时继承到错误的初始状态。
+                    const body = 'q\n' + s + '\nQ\n';
+                    objs[cObj] = `<< /Length ${body.length} >>\nstream\n${body}endstream`;
+                });
+                function F2(v) { return Number(v).toFixed(2); }
+                // 头部二进制注释（4 个 >127 字节）帮助 Word 等按二进制而非文本解析 PDF。
+                let out = '%PDF-1.4\n%\xE2\xE3\xCF\xD3\n';
+                const offsets = [0];
+                for (let i = 1; i <= totalObjs; i++) {
+                    offsets[i] = out.length;
+                    out += `${i} 0 obj\n${objs[i]}\nendobj\n`;
+                }
+                const xref = out.length;
+                out += `xref\n0 ${totalObjs + 1}\n0000000000 65535 f \n`;
+                for (let i = 1; i <= totalObjs; i++) {
+                    out += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
+                }
+                out += `trailer\n<< /Size ${totalObjs + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+                return out;
+            }
+
+            function buildMusicBoxPdf() {
+                if (!tapeReady || !playNotes.length) throw new Error(t('playNoNotes'));
+                return assemblePdf(buildPdfStreams());
+            }
+
+            downloadPdfBtn.addEventListener('click', function() {
+                if (!tapeReady) {
+                    showToast(t('genFirst'), true);
+                    return;
+                }
+                try {
+                    const pdfStr = buildMusicBoxPdf();
+                    const bytes = new Uint8Array(pdfStr.length);
+                    for (let i = 0; i < pdfStr.length; i++) bytes[i] = pdfStr.charCodeAt(i) & 0xff;
+                    const blob = new Blob([bytes], { type: 'application/pdf' });
+                    const filename = t('pdfFilename', { ts: state.timeSig, m: state.totalMeasures });
+                    fallbackDownloadBlob(blob, filename, 'pdfDownloaded');
+                } catch (e) {
+                    showToast(t('pdfGenFail') + e.message, true);
+                }
+            });
 
             function isIOS() {
                 return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
