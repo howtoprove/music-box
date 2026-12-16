@@ -89,6 +89,8 @@
         .jp-input-wrap { display: flex; gap: 2px; align-items: center; min-height: 34px; }
         .jp-input { width: 44px; height: 32px; background: #1e1e2f; border: 1px solid #555; border-radius: 6px; color: #f5d76e; font-size: 15px; text-align: center; font-family: 'Courier New', monospace; outline: none; transition: 0.1s; padding: 0 2px; }
         .jp-input:focus { border-color: #f5d76e; background: #25253a; }
+        .jp-input.invalid { background: #5a1f22; border-color: #e0575b; color: #ffc9c9; }
+        .jp-input.invalid:focus { border-color: #ff8080; background: #6a2629; }
         .jp-input::placeholder { color: #555; font-size: 12px; }
         .jp-input.small { width: 24px; font-size: 13px; }
         .jp-extension { width: 44px; height: 32px; display: flex; align-items: center; justify-content: center; color: #666; font-size: 14px; border: 1px dashed #444; border-radius: 6px; background: #222233; user-select: none; font-family: 'Courier New', monospace; }
@@ -340,7 +342,7 @@
                     exHigh1: '1. 高一个八度',
                     exHigh2: '1.. 高两个八度',
                     exRest: '0 休止符',
-                    rangeRule: '以 <strong>4</strong> 为中央组。韵升 30 音机芯的最低音是 <strong>F3</strong>，最高音是 <strong>A6</strong>。超出音域的音符在生成纸带时会被自动跳过。',
+                    rangeRule: '以 <strong>4</strong> 为中央组。韵升 30 音机芯的最低音是 <strong>F3</strong>，最高音是 <strong>A6</strong>。自定义音域后，超出音域或格式错误的简谱在生成纸带时会被标红提示，全部修正后才会生成。',
                     gapRule: '⚠ 八音盒同一音高至少间隔一拍才能再次发声，间隔不足会被吞音。工具会在生成纸带时自动校验并提示。',
                     restRule: '💡 不需要填满所有空位，只要至少有一个有效音符即可生成纸带，未填写的槽位视为休止。',
                     voiceLabel: '声部{n}',
@@ -364,6 +366,7 @@
                     pdfFilename: '八音盒纸带谱_1比1打印_{ts}_{m}小节.pdf',
                     pdfDownloaded: 'PDF 已开始下载（A4横向 1:1）',
                     pdfGenFail: '生成 PDF 失败：',
+                    pdfStripLabel: '纸带{n}',
                     ready: '就绪', undone: '已撤销', redone: '已重做', cleared: '已清除',
                     clickCell: '点击放置 · 拖动尾部任意调长（松开对齐竖线）· 右键删除',
                     previewTitle: '📜 30音纸带谱',
@@ -386,6 +389,10 @@
                     gapErrorItem: '第 {m} 小节 {p} 同音间隔不足一拍（{g} 半拍），会被吞音',
                     gapMore: ' 等 {n} 处',
                     gapErrorStatus: '❌ {n} 处同音间隔不足一拍，请调整后再生成',
+                    jpInvalidRange: '第 {m} 小节 第 {b} 拍 声部 {v} 的「{tok}」({name}) 不在当前音域内',
+                    jpInvalidFormat: '第 {m} 小节 第 {b} 拍 声部 {v} 的「{tok}」格式错误',
+                    jpInvalidMore: ' 等 {n} 处',
+                    jpInvalidStatus: '❌ {n} 处简谱有误（已标红），全部修正后才会生成纸带',
                     canvasMeasure: '第{n}小节',
                     dprNote: '（dpr=1，较宽谱面）',
                     previewMeta: '1 格 = 半拍 | {m} 小节 · {ts} | 宽 {w}px {d}',
@@ -436,7 +443,7 @@
                     measureLimit: '小节数已达上限 140，无法继续增加',
                     copyBtn: '⧉ 复制',
                     pasteBtn: '📋 粘贴',
-                    pianoTip: '点击上方小节刻度定位进度条 · 框选音符后可复制粘贴 · 空格键播放/停止',
+                    pianoTip: '点击上方小节刻度定位进度条 · 框选音符后可复制粘贴 · 空格键播放/停止 · ←/→ 移动窗口 3 拍（长按连续滑动）',
                     followLabel: '跟随播放',
                     pianoPlayBtn: '播放（钢琴音色）',
                     pianoStopBtn: '⏹ 停止',
@@ -466,7 +473,7 @@
                     exLow1: '.1 one octave lower', exLow2: '..1 two octaves lower',
                     exHigh1: '1. one octave higher', exHigh2: '1.. two octaves higher',
                     exRest: '0 rest',
-                    rangeRule: '<strong>4</strong> is the middle octave. The 30-note movement spans <strong>F3</strong> to <strong>A6</strong>. Notes outside the range are skipped when generating the tape.',
+                    rangeRule: '<strong>4</strong> is the middle octave. The 30-note movement spans <strong>F3</strong> to <strong>A6</strong>. With a custom range, notes outside it (or badly formatted) are highlighted when generating — the tape is not produced until all are fixed.',
                     gapRule: '⚠ The same pitch must be at least one beat apart to sound again; shorter gaps are swallowed. The tool checks this automatically when generating.',
                     restRule: '💡 You don\'t need to fill every slot — one valid note is enough. Empty slots are treated as rests.',
                     voiceLabel: 'Voice {n}',
@@ -490,6 +497,7 @@
                     pdfFilename: 'musicbox-tape_print_{ts}_{m}measures.pdf',
                     pdfDownloaded: 'PDF download started (A4 landscape 1:1)',
                     pdfGenFail: 'Failed to generate PDF: ',
+                    pdfStripLabel: 'Strip {n}',
                     ready: 'Ready', undone: 'Undone', redone: 'Redone', cleared: 'Cleared',
                     clickCell: 'Click to place · drag tail to resize (snaps to grid) · right-click to delete',
                     previewTitle: '📜 30-Note tape score',
@@ -512,6 +520,10 @@
                     gapErrorItem: 'Measure {m} {p}: same pitch less than one beat apart ({g} half-beats) — will be swallowed',
                     gapMore: ' and {n} more',
                     gapErrorStatus: '❌ {n} same-pitch gap(s) too short — adjust before generating',
+                    jpInvalidRange: 'M{m} B{b} voice {v}: "{tok}" ({name}) is outside the current pitch range',
+                    jpInvalidFormat: 'M{m} B{b} voice {v}: "{tok}" is not valid notation',
+                    jpInvalidMore: ' and {n} more',
+                    jpInvalidStatus: '❌ {n} notation error(s) highlighted — fix them all before generating',
                     canvasMeasure: 'M{n}',
                     dprNote: '(dpr=1, wider score)',
                     previewMeta: '1 cell = half beat | {m} measures · {ts} | width {w}px {d}',
@@ -562,7 +574,7 @@
                     measureLimit: 'Measure limit of 140 reached — cannot add more',
                     copyBtn: '⧉ Copy',
                     pasteBtn: '📋 Paste',
-                    pianoTip: 'Click the ruler above to move the cursor · box-select notes to copy/paste · Space to play/stop',
+                    pianoTip: 'Click the ruler above to move the cursor · box-select notes to copy/paste · Space to play/stop · ←/→ scroll 3 beats (hold to glide)',
                     followLabel: 'Follow',
                     pianoPlayBtn: 'Play (piano tone)',
                     pianoStopBtn: '⏹ Stop',
@@ -2367,6 +2379,7 @@
                 const slotDiv = document.createElement('div');
                 slotDiv.className = 'jp-slot';
                 slotDiv.dataset.measure = measureIdx;
+                slotDiv.dataset.voice = voiceIdx;
                 slotDiv.dataset.beat = beatIdx;
 
                 if (slot.isExtension) {
@@ -2400,10 +2413,12 @@
                 if (slot.duration === 0) {
                     const input = document.createElement('input');
                     input.className = 'jp-input';
+                    input.dataset.which = 'pitch';
                     input.placeholder = '—';
                     input.value = slot.pitch;
                     input.addEventListener('input', function() {
                         slot.pitch = this.value;
+                        this.classList.remove('invalid');
                     });
                     input.addEventListener('change', function() {
                         pushHistory();
@@ -2414,10 +2429,12 @@
                 } else if (slot.duration === 1) {
                     const input1 = document.createElement('input');
                     input1.className = 'jp-input small';
+                    input1.dataset.which = 'pitch';
                     input1.placeholder = '—';
                     input1.value = slot.pitch;
                     input1.addEventListener('input', function() {
                         slot.pitch = this.value;
+                        this.classList.remove('invalid');
                     });
                     input1.addEventListener('change', function() {
                         pushHistory();
@@ -2428,10 +2445,12 @@
 
                     const input2 = document.createElement('input');
                     input2.className = 'jp-input small';
+                    input2.dataset.which = 'pitch2';
                     input2.placeholder = '—';
                     input2.value = slot.pitch2;
                     input2.addEventListener('input', function() {
                         slot.pitch2 = this.value;
+                        this.classList.remove('invalid');
                     });
                     input2.addEventListener('change', function() {
                         pushHistory();
@@ -2442,10 +2461,12 @@
                 } else {
                     const input = document.createElement('input');
                     input.className = 'jp-input';
+                    input.dataset.which = 'pitch';
                     input.placeholder = '—';
                     input.value = slot.pitch;
                     input.addEventListener('input', function() {
                         slot.pitch = this.value;
+                        this.classList.remove('invalid');
                     });
                     input.addEventListener('change', function() {
                         pushHistory();
@@ -2537,10 +2558,12 @@
                 'C': 'C#', 'D': 'D#', 'F': 'F#', 'G': 'G#', 'A': 'A#'
             };
 
-            function parseJianpuToken(token) {
-                if (!token || token.trim() === '') return null;
+            // 解析简谱 token 为音名，不检查音域；供生成与校验共用。
+            // 返回 { ok, rest, name }；ok=false 表示格式错误（含多位数、多余字符、无数字等）。
+            function resolveJianpuPitchName(token) {
+                if (!token || token.trim() === '') return { ok: false };
                 token = token.trim();
-                if (token === '0') return { rest: true };
+                if (token === '0') return { ok: true, rest: true };
 
                 let leftDots = 0;
                 let rightDots = 0;
@@ -2557,11 +2580,10 @@
                 }
                 while (i < token.length && token[i] === '.') { rightDots++; i++; }
 
-                if (!numStr) return null;
+                if (numStr.length !== 1 || i !== token.length) return { ok: false };
 
-                const digit = numStr[0];
-                let baseName = JIANPU_BASE[digit];
-                if (!baseName) return null;
+                const baseName = JIANPU_BASE[numStr];
+                if (!baseName) return { ok: false };
 
                 const octaveOffset = rightDots - leftDots;
                 let letter = baseName[0];
@@ -2578,14 +2600,19 @@
                         else if (letter === 'F') { letter = 'E'; }
                     }
                 }
+                return { ok: true, rest: false, name: letter + octave };
+            }
 
-                const pitchName = letter + octave;
+            function parseJianpuToken(token) {
+                const r = resolveJianpuPitchName(token);
+                if (!r.ok) return null;
+                if (r.rest) return { rest: true };
                 for (let p = 0; p < pitchList.length; p++) {
-                    if (pitchList[p].name === pitchName) {
-                        return { pitchIdx: p, name: pitchName };
+                    if (pitchList[p].name === r.name) {
+                        return { pitchIdx: p, name: r.name };
                     }
                 }
-                return null;
+                return null;   // 音名有效但不在当前音域内
             }
 
             function collectJianpuNotes() {
@@ -2603,28 +2630,28 @@
 
                             if (slot.duration === 8) {
                                 const parsed = parseJianpuToken(slot.pitch);
-                                if (parsed && !parsed.rest) {
+                                if (parsed && !parsed.rest && parsed.pitchIdx !== undefined) {
                                     notes.push({ pitchIdx: parsed.pitchIdx, hb: globalHb + beatHb, duration: 8 });
                                 }
                                 b += 3;
                             } else if (slot.duration === 4) {
                                 const parsed = parseJianpuToken(slot.pitch);
-                                if (parsed && !parsed.rest) {
+                                if (parsed && !parsed.rest && parsed.pitchIdx !== undefined) {
                                     notes.push({ pitchIdx: parsed.pitchIdx, hb: globalHb + beatHb, duration: 4 });
                                 }
                                 b += 1;
                             } else if (slot.duration === 2) {
                                 const parsed = parseJianpuToken(slot.pitch);
-                                if (parsed && !parsed.rest) {
+                                if (parsed && !parsed.rest && parsed.pitchIdx !== undefined) {
                                     notes.push({ pitchIdx: parsed.pitchIdx, hb: globalHb + beatHb, duration: 2 });
                                 }
                             } else if (slot.duration === 1) {
                                 const parsed1 = parseJianpuToken(slot.pitch);
-                                if (parsed1 && !parsed1.rest) {
+                                if (parsed1 && !parsed1.rest && parsed1.pitchIdx !== undefined) {
                                     notes.push({ pitchIdx: parsed1.pitchIdx, hb: globalHb + beatHb, duration: 1 });
                                 }
                                 const parsed2 = parseJianpuToken(slot.pitch2);
-                                if (parsed2 && !parsed2.rest) {
+                                if (parsed2 && !parsed2.rest && parsed2.pitchIdx !== undefined) {
                                     notes.push({ pitchIdx: parsed2.pitchIdx, hb: globalHb + beatHb + 1, duration: 1 });
                                 }
                             }
@@ -2634,6 +2661,66 @@
                 }
 
                 return notes;
+            }
+
+            function clearJianpuErrors() {
+                const els = document.querySelectorAll('.jp-input.invalid');
+                for (let i = 0; i < els.length; i++) els[i].classList.remove('invalid');
+            }
+
+            // 简谱模式生成前校验：格式错误 / 超出自定义音域。
+            // 按「小节 → 声部 → 拍 → 主音/副音」的时间顺序收集，最靠前的问题优先提示；
+            // 所有问题格标红；只要还有问题，就不生成纸带预览。
+            function validateJianpu() {
+                clearJianpuErrors();
+                const problems = [];
+                for (let m = 0; m < state.totalMeasures; m++) {
+                    for (let v = 0; v < jianpuData[m].length; v++) {
+                        const voice = jianpuData[m][v];
+                        for (let b = 0; b < state.beatsPerMeasure; b++) {
+                            const slot = voice[b];
+                            if (!slot || slot.isExtension) continue;
+                            const tokens = [];
+                            if (slot.duration === 1) {
+                                tokens.push({ which: 'pitch', tok: slot.pitch });
+                                tokens.push({ which: 'pitch2', tok: slot.pitch2 });
+                            } else {
+                                tokens.push({ which: 'pitch', tok: slot.pitch });
+                            }
+                            for (const it of tokens) {
+                                const tok = (it.tok || '').trim();
+                                if (!tok) continue;
+                                const r = resolveJianpuPitchName(tok);
+                                if (!r.ok) {
+                                    problems.push({ m: m, v: v, b: b, which: it.which, tok: tok, reason: 'format', name: '' });
+                                    continue;
+                                }
+                                if (r.rest) continue;
+                                let found = false;
+                                for (let p = 0; p < pitchList.length; p++) {
+                                    if (pitchList[p].name === r.name) { found = true; break; }
+                                }
+                                if (!found) {
+                                    problems.push({ m: m, v: v, b: b, which: it.which, tok: tok, reason: 'range', name: r.name });
+                                }
+                            }
+                        }
+                    }
+                }
+                if (problems.length === 0) return true;
+
+                for (const pr of problems) {
+                    const sel = `.jp-slot[data-measure="${pr.m}"][data-voice="${pr.v}"][data-beat="${pr.b}"] .jp-input[data-which="${pr.which}"]`;
+                    const el = document.querySelector(sel);
+                    if (el) el.classList.add('invalid');
+                }
+                // problems 已按时间顺序排列，第一条即最靠前的音符
+                const first = problems[0];
+                const vars = { m: first.m + 1, b: first.b + 1, v: first.v + 1, tok: first.tok, name: first.name };
+                const msg = t(first.reason === 'range' ? 'jpInvalidRange' : 'jpInvalidFormat', vars);
+                showToast(msg + (problems.length > 1 ? t('jpInvalidMore', { n: problems.length }) : ''), true);
+                updateStatus(t('jpInvalidStatus', { n: problems.length }), true);
+                return false;
             }
 
             function checkAndGenerate(notes) {
@@ -3143,6 +3230,8 @@
                 let notes = [];
 
                 if (state.mode === 'jianpu') {
+                    // 音域/格式校验优先：有问题则标红并阻止生成，全部修正后才进入纸带预览
+                    if (!validateJianpu()) return;
                     notes = collectJianpuNotes();
                 } else {
                     for (let p = 0; p < state.data.length; p++) {
@@ -3273,6 +3362,31 @@
             const PDF_TAPE_PAD = 6.25 * PDF_MM;       // 音域区上下空白（剪开后每边留 6.25mm）
             const PDF_TAPE_GAP = 2 * PDF_TAPE_PAD;    // 相邻音域区间隔 = 12.5mm
             const PDF_HOLE_R = 0.85 * PDF_MM;         // 孔半径 ≈1.7mm 直径
+            const PDF_LABEL_H = 3.4 * PDF_MM;         // 纸带编号文字高度（放在 6.25mm 空白内）
+
+            // 纸带编号：手工拼装的矢量 PDF 无法直接写中文（标准 14 字体不含中文字形），
+            // 因此用 canvas 把「纸带N / Strip N」渲染成一张小 JPEG，作为 Image XObject 嵌入 PDF。
+            function makeStripLabelImage(text) {
+                const cv = document.createElement('canvas');
+                const scale = 4;
+                const cssW = 104, cssH = 26;
+                cv.width = cssW * scale;
+                cv.height = cssH * scale;
+                const c = cv.getContext('2d');
+                c.fillStyle = '#ffffff';
+                c.fillRect(0, 0, cv.width, cv.height);
+                c.fillStyle = '#333333';
+                c.font = 'bold ' + (15 * scale) + 'px "Microsoft YaHei", "PingFang SC", sans-serif';
+                c.textAlign = 'left';
+                c.textBaseline = 'middle';
+                c.fillText(text, 2 * scale, cv.height / 2);
+                const url = cv.toDataURL('image/jpeg', 0.92);
+                const b64 = url.split(',')[1] || '';
+                const bin = atob(b64);
+                let bytes = '';
+                for (let i = 0; i < bin.length; i++) bytes += String.fromCharCode(bin.charCodeAt(i));
+                return { bytes: bytes, wPx: cv.width, hPx: cv.height, ratio: cssW / cssH };
+            }
 
             function pdfLayout() {
                 const bandRows = Math.max(1, pitchList.length - 1);
@@ -3295,6 +3409,7 @@
             function buildPdfStreams() {
                 const L = pdfLayout();
                 const streams = [];
+                const images = [];          // 每条纸带一张编号位图
                 for (let p = 0; p < L.pages; p++) streams.push([]);
                 const add = (p, s) => { if (streams[p]) streams[p].push(s); };
                 const F = (v) => Number(v).toFixed(2);
@@ -3326,6 +3441,20 @@
                             const beat = hb % 2 === 0;
                             add(p, `${measure ? '0.45' : (beat ? '0.72' : '0.87')} G ${measure ? 1.1 : 0.5} w ${F(x)} ${F(PY(top))} m ${F(x)} ${F(PY(top + L.bandH))} l S`);
                         }
+
+                        // 纸带编号：音域区上方 6.25mm 空白的左端（沿虚线剪开后仍在纸带内）
+                        const stripNo = p * L.rows + r + 1;      // 跨页连续
+                        const img = makeStripLabelImage(t('pdfStripLabel', { n: stripNo }));
+                        const name = 'Im' + (images.length + 1);
+                        const labelW = PDF_LABEL_H * img.ratio;
+                        const labelTop = top - (PDF_TAPE_PAD + PDF_LABEL_H) / 2;
+                        const labelX = PDF_MARGIN + 1 * PDF_MM;
+                        const labelY = PY(labelTop + PDF_LABEL_H);  // 图像左下角（PDF 底坐标）
+                        images.push({
+                            page: p, name: name, objId: 3 + 2 * L.pages + images.length,
+                            wPx: img.wPx, hPx: img.hPx, bytes: img.bytes
+                        });
+                        add(p, `q ${F(labelW)} 0 0 ${F(PDF_LABEL_H)} ${F(labelX)} ${F(labelY)} cm /${name} Do Q`);
                     }
 
                     // 剪切虚线：相邻两条纸带间隔的中央（距上下音域区各 6.25mm），横贯可打印宽度
@@ -3357,12 +3486,12 @@
                         `${F(hx - k)} ${F(hy - PDF_HOLE_R)} ${F(hx - PDF_HOLE_R)} ${F(hy - k)} ${F(hx - PDF_HOLE_R)} ${F(hy)} c ` +
                         `${F(hx - PDF_HOLE_R)} ${F(hy + k)} ${F(hx - k)} ${F(hy + PDF_HOLE_R)} ${F(hx)} ${F(hy + PDF_HOLE_R)} c h f`);
                 }
-                return streams.map((s) => s.join('\n'));
+                return { streams: streams.map((s) => s.join('\n')), images: images };
             }
 
-            function assemblePdf(streams) {
+            function assemblePdf(streams, images) {
                 const n = streams.length;
-                const totalObjs = 2 + 2 * n;
+                const totalObjs = 2 + 2 * n + images.length;
                 const objs = new Array(totalObjs + 1);
                 objs[1] = '<< /Type /Catalog /Pages 2 0 R >>';
                 const kids = [];
@@ -3371,11 +3500,19 @@
                 streams.forEach((s, i) => {
                     const pObj = 3 + 2 * i;
                     const cObj = 4 + 2 * i;
-                    // /ProcSet 声明本页用到的绘图操作符族；空资源字典会让 Word 的严格解析器解析错乱。
-                    objs[pObj] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${F2(PDF_PAGE_W)} ${F2(PDF_PAGE_H)}] /Resources << /ProcSet [/PDF] >> /Contents ${cObj} 0 R >>`;
+                    // /ProcSet 声明绘图/彩色图像操作符族；空资源字典会让 Word 的严格解析器解析错乱。
+                    const imgs = images.filter(function(im) { return im.page === i; });
+                    const xobj = imgs.length
+                        ? ` /XObject << ${imgs.map(function(im) { return `/${im.name} ${im.objId} 0 R`; }).join(' ')} >>`
+                        : '';
+                    objs[pObj] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${F2(PDF_PAGE_W)} ${F2(PDF_PAGE_H)}] /Resources << /ProcSet [/PDF /ImageC]${xobj} >> /Contents ${cObj} 0 R >>`;
                     // 用 q/Q 包裹并显式重置图形状态，避免 Word 重排时继承到错误的初始状态。
                     const body = 'q\n' + s + '\nQ\n';
                     objs[cObj] = `<< /Length ${body.length} >>\nstream\n${body}endstream`;
+                });
+                // 编号位图对象：JPEG 字节直接作为 DCTDecode 图像流，/Length 为精确字节数
+                images.forEach(function(im) {
+                    objs[im.objId] = `<< /Type /XObject /Subtype /Image /Width ${im.wPx} /Height ${im.hPx} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.bytes.length} >>\nstream\n${im.bytes}\nendstream`;
                 });
                 function F2(v) { return Number(v).toFixed(2); }
                 // 头部二进制注释（4 个 >127 字节）帮助 Word 等按二进制而非文本解析 PDF。
@@ -3396,7 +3533,8 @@
 
             function buildMusicBoxPdf() {
                 if (!tapeReady || !playNotes.length) throw new Error(t('playNoNotes'));
-                return assemblePdf(buildPdfStreams());
+                const built = buildPdfStreams();
+                return assemblePdf(built.streams, built.images);
             }
 
             downloadPdfBtn.addEventListener('click', function() {
@@ -3427,6 +3565,74 @@
 
             undoBtn.addEventListener('click', undo);
             redoBtn.addEventListener('click', redo);
+
+            /* ===== 钢琴窗左右键：轻点移动 3 拍，长按连续滑动 ===== */
+            const PIANO_SCROLL_BEATS = 3;          // 轻点一次移动的拍数
+            const PIANO_HOLD_DELAY = 320;          // 按住多久后开始连续滑动（毫秒）
+            const PIANO_HOLD_SPEED_MIN = 9;        // 连续滑动起始速度（px / 帧，按 60fps 计）
+            const PIANO_HOLD_SPEED_MAX = 32;       // 连续滑动最高速度
+            const PIANO_HOLD_ACCEL_MS = 1400;      // 从起始速度加速到最高速度所需时间
+            let pianoHold = null;                  // { dir, timer, raf, start, last }
+
+            function pianoScrollStepPx() {
+                return pianoCellWidth() * 2 * PIANO_SCROLL_BEATS;   // 1 拍 = 2 个半拍格
+            }
+
+            function scrollPianoBy(delta) {
+                const sc = activePianoScrollEl();
+                if (!sc) return false;
+                const max = Math.max(0, sc.scrollWidth - sc.clientWidth);
+                const next = Math.max(0, Math.min(max, sc.scrollLeft + delta));
+                if (Math.abs(next - sc.scrollLeft) < 0.5) return false;
+                sc.scrollLeft = next;
+                return true;
+            }
+
+            function stopPianoHold() {
+                if (!pianoHold) return;
+                clearTimeout(pianoHold.timer);
+                if (pianoHold.raf) cancelAnimationFrame(pianoHold.raf);
+                pianoHold = null;
+            }
+
+            function startPianoArrowScroll(dir) {
+                stopPianoHold();
+                if (!scrollPianoBy(dir * pianoScrollStepPx())) return;   // 已在边缘，无需启动
+                // 轻点后已到达该方向边缘，则不再启动长按滑动
+                const sc = activePianoScrollEl();
+                if (sc) {
+                    const max = Math.max(0, sc.scrollWidth - sc.clientWidth);
+                    const atEdge = dir < 0 ? sc.scrollLeft <= 0.5 : sc.scrollLeft >= max - 0.5;
+                    if (atEdge) return;
+                }
+                const st = { dir: dir, key: dir < 0 ? 'ArrowLeft' : 'ArrowRight', timer: null, raf: null, start: 0, last: 0, acc: 0 };
+                st.timer = setTimeout(function () {
+                    st.start = performance.now();
+                    st.last = st.start;
+                    const tick = function (now) {
+                        if (pianoHold !== st) return;
+                        const held = now - st.start;
+                        const k = Math.min(1, held / PIANO_HOLD_ACCEL_MS);
+                        const speed = PIANO_HOLD_SPEED_MIN + (PIANO_HOLD_SPEED_MAX - PIANO_HOLD_SPEED_MIN) * k;
+                        const dt = Math.min(50, Math.max(0, now - st.last));
+                        st.last = now;
+                        st.acc += dir * speed * (dt / 16.667);
+                        const whole = Math.trunc(st.acc);
+                        if (whole !== 0) {
+                            st.acc -= whole;
+                            if (!scrollPianoBy(whole)) { stopPianoHold(); return; }
+                        }
+                        st.raf = requestAnimationFrame(tick);
+                    };
+                    st.raf = requestAnimationFrame(tick);
+                }, PIANO_HOLD_DELAY);
+                pianoHold = st;
+            }
+
+            document.addEventListener('keyup', function(e) {
+                if (pianoHold && pianoHold.key === e.key) stopPianoHold();
+            });
+            window.addEventListener('blur', stopPianoHold);
 
             document.addEventListener('keydown', function(e) {
                 const tag = e.target.tagName;
@@ -3463,6 +3669,13 @@
                         resetTapeUI();
                         generateBtn.disabled = false;
                     }
+                } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                    // 钢琴窗左右键平移视图：轻点 = 3 拍，长按 = 连续滑动
+                    if (isInput || state.mode !== 'piano' || e.ctrlKey || e.metaKey || e.altKey) return;
+                    if (!activePianoScrollEl()) return;
+                    e.preventDefault();
+                    if (e.repeat) return;   // 长按由自己的定时器/动画帧驱动，避免系统连发重复触发
+                    startPianoArrowScroll(e.key === 'ArrowLeft' ? -1 : 1);
                 } else if (e.code === 'Space' || e.key === ' ') {
                     // Space toggles piano-roll playback (start / stop).
                     if (isInput || state.mode !== 'piano') return;
