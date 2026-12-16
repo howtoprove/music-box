@@ -459,6 +459,7 @@
                     overwrittenTo: '已覆盖保存：{name}',
                     saveFail: '保存失败：',
                     saveLost: '无法写入上次的文件 {name}（可能已被移动或删除），请用「另存为」重新选择位置',
+                    writeDenied: '没有写入该文件的权限，请用「另存为」重新选择保存位置',
                     overwriteTip: '再次点击将直接覆盖：{name}',
                     pickTip: '选择保存位置与文件名',
                     fileTypeProject: '八音盒工程文件',
@@ -601,6 +602,7 @@
                     overwrittenTo: 'Overwritten: {name}',
                     saveFail: 'Save failed: ',
                     saveLost: 'Could not write to the previous file {name} (it may have been moved or deleted). Use “Save as” to pick a new location.',
+                    writeDenied: 'No permission to write to this file. Use “Save as” to pick a new location.',
                     overwriteTip: 'Click again to overwrite: {name}',
                     pickTip: 'Choose save location and file name',
                     fileTypeProject: 'Music box project',
@@ -842,6 +844,7 @@
 
             /* ===== 覆盖保存 / 另存为（File System Access API；不支持时回退浏览器下载） ===== */
             const HAS_FS_SAVE = typeof window !== 'undefined' && typeof window.showSaveFilePicker === 'function';
+            const HAS_FS_OPEN = typeof window !== 'undefined' && typeof window.showOpenFilePicker === 'function';
             const saveTargets = { project: null, jpg: null, pdf: null };   // { handle, name }
             if (HAS_FS_SAVE) document.body.classList.add('fs-save');
 
@@ -886,6 +889,21 @@
                 return [{ description: t('fileTypeProject'), accept: { 'application/json': ['.mbx'] } }];
             }
 
+            // 打开工程得到的句柄可能尚未获得写入许可，保存前确认/申请一次
+            async function ensureHandleWritable(handle) {
+                if (!handle || typeof handle.queryPermission !== 'function') return true;
+                const opts = { mode: 'readwrite' };
+                try {
+                    if ((await handle.queryPermission(opts)) === 'granted') return true;
+                    if (typeof handle.requestPermission === 'function') {
+                        return (await handle.requestPermission(opts)) === 'granted';
+                    }
+                    return false;
+                } catch (e) {
+                    return true;
+                }
+            }
+
             async function writeHandleData(handle, data) {
                 const w = await handle.createWritable();
                 try {
@@ -915,6 +933,14 @@
                         // 环境禁止弹窗（受限 iframe / 无用户手势等）→ 回退浏览器默认下载
                         return { status: 'unsupported' };
                     }
+                }
+                const writable = await ensureHandleWritable(handle);
+                if (!writable) {
+                    if (reuse) {
+                        saveTargets[kind] = null;
+                        updateSaveTargets();
+                    }
+                    return { status: 'error', message: t('writeDenied') };
                 }
                 try {
                     await writeHandleData(handle, blob);
@@ -1301,50 +1327,90 @@
                 return true;
             }
 
-            function openProjectFile(file) {
+            function applyProjectText(text, handle, name) {
+                let proj;
+                try {
+                    proj = JSON.parse(text);
+                } catch (e) {
+                    showToast(t('projectInvalid'), true);
+                    return false;
+                }
+                if (!validateProject(proj)) {
+                    showToast(t('projectInvalid'), true);
+                    return false;
+                }
+                const cfg = {
+                    timeSig: proj.timeSig,
+                    bpm: proj.bpm,
+                    measures: proj.totalMeasures,
+                    mode: proj.mode,
+                    pitchRange: proj.pitchRange,
+                    data: proj.data,
+                    jianpuData: proj.jianpuData,
+                    lastNoteDuration: proj.lastNoteDuration
+                };
+                if (!enterEditorWithConfig(cfg)) return false;
+                if (handle) {
+                    // 打开已有工程后把它设为「当前文件」，此后保存直接覆盖原文件
+                    saveTargets.project = { handle: handle, name: name || handle.name || '' };
+                    updateSaveTargets();
+                }
+                showToast(t('projectLoaded'));
+                return true;
+            }
+
+            function openProjectFile(file, handle, name) {
                 if (!file) return;
                 const reader = new FileReader();
                 reader.onload = function(ev) {
-                    let proj;
-                    try {
-                        proj = JSON.parse(ev.target.result);
-                    } catch (e) {
-                        showToast(t('projectInvalid'), true);
-                        return;
-                    }
-                    if (!validateProject(proj)) {
-                        showToast(t('projectInvalid'), true);
-                        return;
-                    }
-                    const cfg = {
-                        timeSig: proj.timeSig,
-                        bpm: proj.bpm,
-                        measures: proj.totalMeasures,
-                        mode: proj.mode,
-                        pitchRange: proj.pitchRange,
-                        data: proj.data,
-                        jianpuData: proj.jianpuData,
-                        lastNoteDuration: proj.lastNoteDuration
-                    };
-                    if (enterEditorWithConfig(cfg)) {
-                        showToast(t('projectLoaded'));
-                    }
+                    applyProjectText(ev.target.result, handle || null, name || file.name || '');
                 };
                 reader.onerror = function() { showToast(t('projectLoadFail') + 'FileReader', true); };
                 reader.readAsText(file, 'utf-8');
             }
 
+            function openProjectInputFallback() {
+                document.getElementById('projectFileInput').click();
+            }
+
+            async function openProjectWithPicker() {
+                if (!HAS_FS_OPEN) { openProjectInputFallback(); return; }
+                let handles;
+                try {
+                    handles = await window.showOpenFilePicker({
+                        multiple: false,
+                        types: [{
+                            description: t('fileTypeProject'),
+                            accept: { 'application/json': ['.mbx', '.json'] }
+                        }]
+                    });
+                } catch (err) {
+                    if (err && err.name === 'AbortError') return;
+                    openProjectInputFallback();
+                    return;
+                }
+                const handle = handles && handles[0];
+                if (!handle) return;
+                try {
+                    const file = await handle.getFile();
+                    const text = await file.text();
+                    applyProjectText(text, handle, handle.name || file.name || '');
+                } catch (err) {
+                    showToast(t('projectLoadFail') + ((err && err.message) ? err.message : String(err)), true);
+                }
+            }
+
             document.getElementById('projectFileInput').addEventListener('change', function(e) {
                 const f = e.target.files && e.target.files[0];
-                if (f) openProjectFile(f);
+                if (f) openProjectFile(f, null, '');
                 e.target.value = '';
             });
 
             document.getElementById('openProjectBtn').addEventListener('click', function() {
-                document.getElementById('projectFileInput').click();
+                openProjectWithPicker();
             });
             document.getElementById('openProjectEditorBtn').addEventListener('click', function() {
-                document.getElementById('projectFileInput').click();
+                openProjectWithPicker();
             });
 
             document.getElementById('resumeDraftBtn').addEventListener('click', function() {
