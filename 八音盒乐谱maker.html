@@ -380,7 +380,7 @@
                     resetSettingsBtn: '↺ 恢复默认设置',
                     settingsRestored: '初始设置已恢复默认值',
                     rangeLabel: '八音盒音域（逗号分隔，从低到高，默认韵升 F3-A6）',
-                    jpHint: '空格位内输入简谱 · <code>#</code> 升号 · <code>b</code> 降号 · 左边点降八度 · 右边点升八度 · <code>0</code> 休止 · 以 4 为中央组<br>💡 同一拍要同时演奏多个音？点击小节右侧的 <code>＋</code> 增加声部（最多再增加 2 个），点击声部右侧的 <code>−</code> 删除该声部。每个声部都能独立输入音符，生成纸带时会合并在同一小节。',
+                    jpHint: '空格位内输入简谱 · <code>#</code> 升号 · <code>b</code> 降号 · 左边点降八度 · 右边点升八度 · <code>0</code> 休止 · 以 4 为中央组 · 方向键可在格子间移动<br>💡 同一拍要同时演奏多个音？点击小节右侧的 <code>＋</code> 增加声部（最多再增加 2 个），点击声部右侧的 <code>−</code> 删除该声部。每个声部都能独立输入音符，生成纸带时会合并在同一小节。',
                     backBtn: '← 返回设置', undoBtn: '↶ 撤销', redoBtn: '↷ 重做',
                     clearNotesBtn: '清空当前音符', clearTapeBtn: '清空纸带',
                     generateBtn: '🎼 生成30音纸带谱', downloadBtn: '⬇ 下载 JPG', downloadPdfBtn: '⬇ 下载 PDF（1:1打印）',
@@ -523,7 +523,7 @@
                     resetSettingsBtn: '↺ Reset to defaults',
                     settingsRestored: 'Initial settings restored to defaults',
                     rangeLabel: 'Music box range (comma-separated, low to high, default F3-A6)',
-                    jpHint: 'Enter jianpu in slots · <code>#</code> sharp · <code>b</code> flat · left dot lowers octave · right dot raises octave · <code>0</code> rest · 4 is middle octave<br>💡 Need multiple notes on the same beat? Click <code>+</code> at the right of a measure to add voices (up to 2 more), and <code>&minus;</code> at the right of a voice to remove it. Each voice can be edited independently and they merge into the same measure when generating the tape.',
+                    jpHint: 'Enter jianpu in slots · <code>#</code> sharp · <code>b</code> flat · left dot lowers octave · right dot raises octave · <code>0</code> rest · 4 is middle octave · arrow keys move between slots<br>💡 Need multiple notes on the same beat? Click <code>+</code> at the right of a measure to add voices (up to 2 more), and <code>&minus;</code> at the right of a voice to remove it. Each voice can be edited independently and they merge into the same measure when generating the tape.',
                     backBtn: '← Back to settings', undoBtn: '↶ Undo', redoBtn: '↷ Redo',
                     clearNotesBtn: 'Clear notes', clearTapeBtn: 'Clear tape',
                     generateBtn: '🎼 Generate tape score', downloadBtn: '⬇ Download JPG', downloadPdfBtn: '⬇ Download PDF (1:1 print)',
@@ -665,8 +665,7 @@
                 document.documentElement.lang = (lang === 'zh') ? 'zh-CN' : 'en';
                 const btn = document.getElementById('langSwitch');
                 if (btn) btn.textContent = (lang === 'zh') ? 'EN' : '中文';
-                const titleEl = document.querySelector('title');
-                if (titleEl) titleEl.textContent = t('docTitle');
+                updateDocTitle();
                 document.querySelectorAll('[data-i18n]').forEach(function (el) {
                     el.textContent = t(el.getAttribute('data-i18n'));
                 });
@@ -797,6 +796,21 @@
             };
 
             let selectedCell = null;
+            let editorDirty = false;      // 有未保存到工程文件的修改
+            function updateDocTitle() {
+                const base = t('docTitle');
+                const text = editorDirty ? ('* ' + base) : base;
+                document.title = text;
+                const titleEl = document.querySelector('title');
+                if (titleEl) titleEl.textContent = text;
+            }
+            function setDirty(flag) {
+                const next = !!flag;
+                if (editorDirty === next) return;
+                editorDirty = next;
+                updateDocTitle();
+            }
+            function markDirty() { setDirty(true); }
             let tapeReady = false;
             let tapeGenerated = false;
             let jianpuData = [];
@@ -848,6 +862,91 @@
             const saveTargets = { project: null, jpg: null, pdf: null };   // { handle, name }
             if (HAS_FS_SAVE) document.body.classList.add('fs-save');
 
+            /* ===== 记住工程文件句柄（IndexedDB），刷新后仍显示当前文件并可覆盖保存 ===== */
+            const HANDLE_DB_NAME = 'musicbox_handles_v1';
+            const HANDLE_STORE_NAME = 'handles';
+            const HANDLE_PROJECT_KEY = 'project';
+            let handleDbPromise = null;
+            let storedProjectHandle = null;   // 从 IndexedDB 读回 / 最近绑定的工程文件句柄
+            let handleStorageChain = Promise.resolve();
+
+            function openHandleDb() {
+                if (handleDbPromise) return handleDbPromise;
+                handleDbPromise = new Promise(function(resolve) {
+                    try {
+                        if (typeof indexedDB === 'undefined' || !indexedDB) { resolve(null); return; }
+                        const req = indexedDB.open(HANDLE_DB_NAME, 1);
+                        req.onupgradeneeded = function() {
+                            try {
+                                const db = req.result;
+                                if (!db.objectStoreNames || !db.objectStoreNames.contains(HANDLE_STORE_NAME)) {
+                                    db.createObjectStore(HANDLE_STORE_NAME);
+                                }
+                            } catch (e) {}
+                        };
+                        req.onsuccess = function() { resolve(req.result); };
+                        req.onerror = function() { resolve(null); };
+                        req.onblocked = function() { resolve(null); };
+                    } catch (e) { resolve(null); }
+                });
+                return handleDbPromise;
+            }
+
+            function enqueueHandleStorage(task) {
+                handleStorageChain = handleStorageChain.then(task).catch(function() {});
+                return handleStorageChain;
+            }
+
+            function rememberProjectHandle(handle) {
+                if (!handle) return Promise.resolve();
+                storedProjectHandle = handle;
+                return enqueueHandleStorage(async function() {
+                    const db = await openHandleDb();
+                    if (!db) return;
+                    await new Promise(function(resolve) {
+                        try {
+                            const tx = db.transaction(HANDLE_STORE_NAME, 'readwrite');
+                            tx.objectStore(HANDLE_STORE_NAME).put(handle, HANDLE_PROJECT_KEY);
+                            tx.oncomplete = function() { resolve(); };
+                            tx.onerror = function() { resolve(); };
+                            tx.onabort = function() { resolve(); };
+                        } catch (e) { resolve(); }
+                    });
+                });
+            }
+
+            function forgetProjectHandle() {
+                storedProjectHandle = null;
+                return enqueueHandleStorage(async function() {
+                    const db = await openHandleDb();
+                    if (!db) return;
+                    await new Promise(function(resolve) {
+                        try {
+                            const tx = db.transaction(HANDLE_STORE_NAME, 'readwrite');
+                            tx.objectStore(HANDLE_STORE_NAME).delete(HANDLE_PROJECT_KEY);
+                            tx.oncomplete = function() { resolve(); };
+                            tx.onerror = function() { resolve(); };
+                            tx.onabort = function() { resolve(); };
+                        } catch (e) { resolve(); }
+                    });
+                });
+            }
+
+            const projectHandleLoaded = enqueueHandleStorage(async function() {
+                const db = await openHandleDb();
+                if (!db) return null;
+                const handle = await new Promise(function(resolve) {
+                    try {
+                        const tx = db.transaction(HANDLE_STORE_NAME, 'readonly');
+                        const req = tx.objectStore(HANDLE_STORE_NAME).get(HANDLE_PROJECT_KEY);
+                        req.onsuccess = function() { resolve(req.result || null); };
+                        req.onerror = function() { resolve(null); };
+                    } catch (e) { resolve(null); }
+                });
+                if (handle && typeof handle.getFile === 'function') storedProjectHandle = handle;
+                return storedProjectHandle;
+            });
+
             function updateSaveTargets() {
                 const defs = [
                     ['project', 'projectTarget', 'saveProjectBtn', 'saveProjectAsBtn'],
@@ -873,6 +972,7 @@
                 saveTargets.project = null;
                 saveTargets.jpg = null;
                 saveTargets.pdf = null;
+                forgetProjectHandle();
                 updateSaveTargets();
             }
 
@@ -938,6 +1038,7 @@
                 if (!writable) {
                     if (reuse) {
                         saveTargets[kind] = null;
+                        if (kind === 'project') forgetProjectHandle();
                         updateSaveTargets();
                     }
                     return { status: 'error', message: t('writeDenied') };
@@ -947,6 +1048,7 @@
                 } catch (err) {
                     if (reuse) {
                         saveTargets[kind] = null;
+                        if (kind === 'project') forgetProjectHandle();
                         updateSaveTargets();
                         return { status: 'error', message: t('saveLost', { name: prev.name }) };
                     }
@@ -954,6 +1056,7 @@
                 }
                 const name = handle.name || safeName;
                 saveTargets[kind] = { handle: handle, name: name };
+                if (kind === 'project') rememberProjectHandle(handle);
                 updateSaveTargets();
                 return { status: reuse ? 'overwritten' : 'saved', name: name };
             }
@@ -1068,6 +1171,7 @@
             }
 
             function commitBpm(raw, changedEl) {
+                const prevBpm = state.bpm;
                 let v = parseInt(raw, 10);
                 if (isNaN(v) || v < 40 || v > 240) {
                     v = Math.max(40, Math.min(240, state.bpm || 80));
@@ -1075,6 +1179,7 @@
                     showToast(t('playBpmRange'), true);
                 }
                 state.bpm = v;
+                if (state.mode && v !== prevBpm) markDirty();
                 syncBpmInputs(v);
                 saveDraft();
             }
@@ -1146,6 +1251,7 @@
                 tapeEmptyHint.textContent = t('tapeEmpty');
                 previewMeta.textContent = '';
                 updateStatus(t('ready'));
+                setDirty(false);
                 saveDraft();
             });
 
@@ -1324,6 +1430,8 @@
                 tapeEmptyHint.textContent = t('tapeEmpty');
                 previewMeta.textContent = '';
                 updateStatus(t('ready'));
+                setDirty(false);
+                saveDraft();
                 return true;
             }
 
@@ -1353,6 +1461,7 @@
                 if (handle) {
                     // 打开已有工程后把它设为「当前文件」，此后保存直接覆盖原文件
                     saveTargets.project = { handle: handle, name: name || handle.name || '' };
+                    rememberProjectHandle(handle);
                     updateSaveTargets();
                 }
                 showToast(t('projectLoaded'));
@@ -1413,19 +1522,35 @@
                 openProjectWithPicker();
             });
 
-            document.getElementById('resumeDraftBtn').addEventListener('click', function() {
+            document.getElementById('resumeDraftBtn').addEventListener('click', async function() {
                 const draft = loadDraft();
                 if (!draft) { refreshDraftBanner(); return; }
+                let restoreHandle = saveTargets.project ? saveTargets.project.handle : null;
+                if (!restoreHandle) {
+                    try {
+                        await projectHandleLoaded;
+                        restoreHandle = storedProjectHandle;
+                    } catch (e) { restoreHandle = null; }
+                }
                 const cfg = {
                     timeSig: draft.timeSig, bpm: draft.bpm, measures: draft.totalMeasures,
                     mode: draft.mode, pitchRange: draft.pitchRange, data: draft.data,
                     jianpuData: draft.jianpuData, lastNoteDuration: draft.lastNoteDuration
                 };
-                if (enterEditorWithConfig(cfg)) showToast(t('draftRestored'));
+                if (enterEditorWithConfig(cfg)) {
+                    if (restoreHandle && HAS_FS_SAVE) {
+                        saveTargets.project = { handle: restoreHandle, name: restoreHandle.name || '' };
+                        rememberProjectHandle(restoreHandle);
+                        updateSaveTargets();
+                    }
+                    showToast(t('draftRestored'));
+                }
             });
 
             document.getElementById('discardDraftBtn').addEventListener('click', function() {
                 clearDraft();
+                forgetProjectHandle();
+                setDirty(false);
                 refreshDraftBanner();
                 showToast(t('draftDiscarded'));
             });
@@ -1437,6 +1562,7 @@
                 const filename = t('projectName', { ts: state.timeSig.replace('/', '-'), m: state.totalMeasures });
                 saveDraft();
                 const res = await saveBlobWithPicker('project', blob, filename, forceSaveAs);
+                if (res.status === 'saved' || res.status === 'overwritten') setDirty(false);
                 if (handlePickerSaveResult(res)) return;
                 // 回退：浏览器默认下载
                 const url = URL.createObjectURL(blob);
@@ -1448,6 +1574,7 @@
                 a.click();
                 document.body.removeChild(a);
                 setTimeout(function() { URL.revokeObjectURL(url); }, 1500);
+                setDirty(false);
                 showToast(t('projectSaved'));
             }
             document.getElementById('saveProjectBtn').addEventListener('click', function() { saveProjectFile(false); });
@@ -1480,6 +1607,7 @@
             });
 
             function pushHistory() {
+                markDirty();
                 undoStack.push({
                     data: JSON.parse(JSON.stringify(state.data)),
                     jianpuData: JSON.parse(JSON.stringify(jianpuData))
@@ -1491,6 +1619,7 @@
 
             function undo() {
                 if (undoStack.length === 0) return;
+                markDirty();
                 redoStack.push({
                     data: JSON.parse(JSON.stringify(state.data)),
                     jianpuData: JSON.parse(JSON.stringify(jianpuData))
@@ -1505,6 +1634,7 @@
 
             function redo() {
                 if (redoStack.length === 0) return;
+                markDirty();
                 undoStack.push({
                     data: JSON.parse(JSON.stringify(state.data)),
                     jianpuData: JSON.parse(JSON.stringify(jianpuData))
@@ -2650,6 +2780,7 @@
                     input.value = slot.pitch;
                     input.addEventListener('input', function() {
                         slot.pitch = this.value;
+                        markDirty();
                         this.classList.remove('invalid');
                     });
                     input.addEventListener('change', function() {
@@ -2666,6 +2797,7 @@
                     input1.value = slot.pitch;
                     input1.addEventListener('input', function() {
                         slot.pitch = this.value;
+                        markDirty();
                         this.classList.remove('invalid');
                     });
                     input1.addEventListener('change', function() {
@@ -2682,6 +2814,7 @@
                     input2.value = slot.pitch2;
                     input2.addEventListener('input', function() {
                         slot.pitch2 = this.value;
+                        markDirty();
                         this.classList.remove('invalid');
                     });
                     input2.addEventListener('change', function() {
@@ -2698,6 +2831,7 @@
                     input.value = slot.pitch;
                     input.addEventListener('input', function() {
                         slot.pitch = this.value;
+                        markDirty();
                         this.classList.remove('invalid');
                     });
                     input.addEventListener('change', function() {
@@ -2712,6 +2846,61 @@
                 slotDiv.appendChild(inputWrap);
                 return slotDiv;
             }
+
+            function getJpInputMeta(input) {
+                const slot = input && input.closest ? input.closest('.jp-slot') : null;
+                if (!slot || !slot.dataset) return null;
+                return {
+                    measure: parseInt(slot.dataset.measure, 10),
+                    voice: parseInt(slot.dataset.voice, 10),
+                    beat: parseInt(slot.dataset.beat, 10),
+                    which: (input.dataset && input.dataset.which) ? input.dataset.which : 'pitch'
+                };
+            }
+
+            function findJpNavTarget(cur, key) {
+                const inputs = Array.prototype.slice.call(jianpuGrid.querySelectorAll('.jp-input'));
+                const idx = inputs.indexOf(cur);
+                if (idx === -1) return null;
+                if (key === 'ArrowLeft') return idx > 0 ? inputs[idx - 1] : null;
+                if (key === 'ArrowRight') return idx < inputs.length - 1 ? inputs[idx + 1] : null;
+                const curMeta = getJpInputMeta(cur);
+                if (!curMeta || isNaN(curMeta.measure)) return null;
+                const targetM = curMeta.measure + (key === 'ArrowUp' ? -1 : 1);
+                if (targetM < 0 || targetM >= state.totalMeasures) return null;
+                const rowInputs = inputs.filter(function(el) {
+                    const meta = getJpInputMeta(el);
+                    return meta && meta.measure === targetM;
+                });
+                if (!rowInputs.length) return null;
+                const voiceCount = jianpuData[targetM] ? jianpuData[targetM].length : 1;
+                const targetV = Math.min(curMeta.voice, Math.max(0, voiceCount - 1));
+                let best = null;
+                let bestScore = Infinity;
+                for (let i = 0; i < rowInputs.length; i++) {
+                    const meta = getJpInputMeta(rowInputs[i]);
+                    if (!meta || meta.voice !== targetV) continue;
+                    const beatDiff = Math.abs(meta.beat - curMeta.beat);
+                    let score = beatDiff;
+                    if (meta.which !== curMeta.which) score += (beatDiff === 0 ? 0.1 : 0.5);
+                    if (score < bestScore) { bestScore = score; best = rowInputs[i]; }
+                }
+                return best || rowInputs[0];
+            }
+
+            function handleJpArrowKey(e) {
+                if (!e || !e.target || !e.target.classList || !e.target.classList.contains('jp-input')) return;
+                if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+                const key = e.key;
+                if (key !== 'ArrowLeft' && key !== 'ArrowRight' && key !== 'ArrowUp' && key !== 'ArrowDown') return;
+                const target = findJpNavTarget(e.target, key);
+                if (!target) return;
+                e.preventDefault();
+                target.focus();
+                if (typeof target.select === 'function') target.select();
+            }
+
+            jianpuGrid.addEventListener('keydown', handleJpArrowKey);
 
             function cycleDuration(measureIdx, voiceIdx, beatIdx) {
                 let voice = jianpuData[measureIdx][voiceIdx];
@@ -3874,7 +4063,22 @@
             });
             window.addEventListener('blur', stopPianoHold);
 
+            // 未保存修改时离开页面前提醒
+            window.addEventListener('beforeunload', function(e) {
+                if (!editorDirty) return;
+                e.preventDefault();
+                e.returnValue = '';
+            });
+
             document.addEventListener('keydown', function(e) {
+                // Ctrl/⌘+S 保存工程；加 Shift 为另存为。输入框内同样生效
+                if ((e.ctrlKey || e.metaKey) && !e.altKey && typeof e.key === 'string' && e.key.toLowerCase() === 's') {
+                    if (startScreen.style.display !== 'none' || !state.mode) return;
+                    e.preventDefault();
+                    if (e.repeat) return;
+                    saveProjectFile(!!e.shiftKey);
+                    return;
+                }
                 const tag = e.target.tagName;
                 const isInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
                 if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
