@@ -3224,13 +3224,17 @@
                 let dpr = window.devicePixelRatio || 1;
                 if (dpr > 2) dpr = 2;
                 if (dpr < 1) dpr = 1;
-                let halfBeatWidth = DESIRED_HALF_BEAT_WIDTH;
-                let cssWidth = leftMargin + totalHalfBeats * halfBeatWidth + 20;
-
+                const maxCss = Math.floor(MAX_CANVAS_SIDE / dpr);
                 // 画布宽硬上限 32760（浏览器 32767 限制内留余量）。
                 // 清晰度优先：保留高 DPI 画布（不降到 1x），画布上限通过等比缩小格子来适配。
                 // 左侧音名已移除，无需为文字保留大格子；比例始终由 syncCellRatio() 锁定 2:1。
-                const maxCss = Math.floor(MAX_CANVAS_SIDE / dpr);
+                // 以 100 小节 4/4（800 半拍）长纸带的显示尺寸作为所有谱面的统一基准格子大小：
+                // 短谱不再显示为更大的格子；只有超过上述参考长度、仍超出画布上限的长谱才继续等比缩小。
+                const REF_HALF_BEATS = 800;
+                const refHalfBeatWidth = Math.min(DESIRED_HALF_BEAT_WIDTH,
+                    Math.max(MIN_HALF_BEAT_WIDTH, Math.floor((maxCss - leftMargin - 20) / REF_HALF_BEATS)));
+                let halfBeatWidth = refHalfBeatWidth;
+                let cssWidth = leftMargin + totalHalfBeats * halfBeatWidth + 20;
                 if (cssWidth > maxCss) {
                     halfBeatWidth = Math.max(MIN_HALF_BEAT_WIDTH, Math.floor((maxCss - leftMargin - 20) / totalHalfBeats));
                     cssWidth = leftMargin + totalHalfBeats * halfBeatWidth + 20;
