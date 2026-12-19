@@ -3188,69 +3188,79 @@
                 const topMargin = 34;
                 const bottomMargin = 10;
                 const leftMargin = 40;
-                // 全局一致的「小格子 2:1」：所有谱长、所有屏幕缩放下，每半拍恒为 18px、每行恒为 9px。
-                // 不再因 DPR / 谱面长度改变格子尺寸；画布像素超过浏览器 32767 上限时，只降低内部像素倍率（effDpr），
-                // CSS 显示尺寸始终不变；打印版 PDF 仍使用独立的 1:1 毫米排版，不受此影响。
-                const BASE_HALF_BEAT_WIDTH = 18;
-                const BASE_ROW_HEIGHT = 9;
-                const MAX_CANVAS_SIDE = 32760;   // 32767 内留少量余量
-                const SAFE_CANVAS_SIDE = 16384;
+                const BASE_ROW_HEIGHT = 20;
 
                 const totalHalfBeats = state.totalHalfBeats;
                 const totalPitchRows = pitchList.length;
                 // 最后一根横线与最底音符行（.4）重合，其下方不再多画一行空白封边（与顶部对称）
                 const lastLineRow = totalPitchRows - 1;
-                const halfBeatWidth = BASE_HALF_BEAT_WIDTH;
-                const rowHeight = BASE_ROW_HEIGHT;
-                const cssWidth = leftMargin + totalHalfBeats * halfBeatWidth + 20;
-                const cssHeight = topMargin + lastLineRow * rowHeight + bottomMargin;
+
+                // 浏览器硬限制：画布宽超过 32767px 时绘制会静默失效（能设置 width，但内容全是空白）。
+                // 上限必须锁在 32767 以内；长谱优先降 dpr 保住大格子与清晰文字，再不够才等比压缩。
+                const MAX_CANVAS_SIDE = 32760;   // 32767 内留少量余量
+                const SAFE_CANVAS_SIDE = 16384;
+                // 1:1 打印比例：水平一格(半拍)=4mm，竖直一格(音高间隔)=57.5/29mm（29 格共 57.5mm）
+                // 基准行高 20px 对应 57.5/29mm，则半拍宽 = 20 * 4 / (57.5/29) ≈ 40px，格子恒为 2:1。
+                // 长谱放不下时按同一比例等比缩小宽和高，保证每个小格子始终是 2:1。
+                const DESIRED_HALF_BEAT_WIDTH = Math.round(BASE_ROW_HEIGHT * 4 / (57.5 / 29));
+                const MIN_HALF_BEAT_WIDTH = 7;
+                let rowHeight = BASE_ROW_HEIGHT;
+                let cssHeight = topMargin + lastLineRow * rowHeight + bottomMargin;
 
                 function tryCanvasSize(w, h) {
                     const iw = Math.floor(w), ih = Math.floor(h);
-                    if (iw < 1 || ih < 1) return false;
                     try {
                         tapeCanvas.width = iw;
                         tapeCanvas.height = ih;
                     } catch (e) { return false; }
                     return tapeCanvas.width === iw && tapeCanvas.height === ih;
                 }
+                // 宽高锁定 2:1：宽度一旦被压缩，高度同比跟随，比例永不失真
+                function syncCellRatio() {
+                    rowHeight = BASE_ROW_HEIGHT * halfBeatWidth / DESIRED_HALF_BEAT_WIDTH;
+                    cssHeight = topMargin + lastLineRow * rowHeight + bottomMargin;
+                }
 
                 let dpr = window.devicePixelRatio || 1;
                 if (dpr > 2) dpr = 2;
                 if (dpr < 1) dpr = 1;
-                // 只在内部像素倍率上适配画布上限，保证格子 CSS 尺寸全局一致
-                function fitDpr(limit) {
-                    let d = Math.min(dpr, limit / cssWidth, limit / cssHeight);
-                    d = Math.floor(d * 1000) / 1000;
-                    return d > 0.1 ? d : 0.1;
+                let halfBeatWidth = DESIRED_HALF_BEAT_WIDTH;
+                let cssWidth = leftMargin + totalHalfBeats * halfBeatWidth + 20;
+
+                // 画布宽硬上限 32760（浏览器 32767 限制内留余量）。
+                // 清晰度优先：保留高 DPI 画布（不降到 1x），画布上限通过等比缩小格子来适配。
+                // 左侧音名已移除，无需为文字保留大格子；比例始终由 syncCellRatio() 锁定 2:1。
+                const maxCss = Math.floor(MAX_CANVAS_SIDE / dpr);
+                if (cssWidth > maxCss) {
+                    halfBeatWidth = Math.max(MIN_HALF_BEAT_WIDTH, Math.floor((maxCss - leftMargin - 20) / totalHalfBeats));
+                    cssWidth = leftMargin + totalHalfBeats * halfBeatWidth + 20;
                 }
-                let effDpr = fitDpr(MAX_CANVAS_SIDE);
-                let allocated = tryCanvasSize(cssWidth * effDpr, cssHeight * effDpr);
+                syncCellRatio();
+                let allocated = tryCanvasSize(cssWidth * dpr, cssHeight * dpr);
                 if (!allocated) {
-                    // 某些环境拒绝大画布：再降内部倍率到 16384 安全上限，格子尺寸仍不变
-                    effDpr = fitDpr(SAFE_CANVAS_SIDE);
-                    allocated = tryCanvasSize(cssWidth * effDpr, cssHeight * effDpr);
-                }
-                if (!allocated) {
-                    // 兜底：1x 像素绘制，CSS 尺寸依然不变
-                    effDpr = 1;
+                    // 浏览器仍拒绝：退回 16384 安全上限
+                    dpr = 1;
+                    halfBeatWidth = Math.max(MIN_HALF_BEAT_WIDTH, Math.floor((SAFE_CANVAS_SIDE - leftMargin - 20) / totalHalfBeats));
+                    cssWidth = leftMargin + totalHalfBeats * halfBeatWidth + 20;
+                    syncCellRatio();
                     tryCanvasSize(cssWidth, cssHeight);
                 }
 
-                // 孔半径按固定行高等比，不随画布倍率变化
-                const holeRadius = Math.max(1.8, Math.min(4, Math.min(halfBeatWidth, rowHeight) * 0.36));
+                // 孔按格子较短边等比缩放，长谱行高被压缩时不至于撑满整行
+                const holeRadius = Math.max(1.8, Math.min(4, Math.min(halfBeatWidth, rowHeight) * 0.24));
 
                 tapeCanvas.style.width = cssWidth + 'px';
                 tapeCanvas.style.height = cssHeight + 'px';
 
                 const ctx = tapeCanvas.getContext('2d');
-                ctx.setTransform(effDpr, 0, 0, effDpr, 0, 0);
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
                 ctx.fillStyle = '#f5f0e6';
                 ctx.fillRect(0, 0, cssWidth, cssHeight);
 
                 // 横向网格：以最底下一行音符所在横线为第 1 根，从下往上数第 6/12/18/24 根加粗
-                // 每两根加粗线之间隔 5 根细线；第 1 行音符（.4 / F3）保留，不再删除
+                // 默认 30 行时对应 r=24/18/12/6（y=514/394/274/154），每两根之间隔 5 根细线
+                // 第 1 行音符（.4 / F3）保留，不再删除
                 for (let r = 0; r <= lastLineRow; r++) {
                     const y = topMargin + r * rowHeight;
                     const lineFromBottomRow = totalPitchRows - r; // 最底音符行为第 1 根
@@ -3331,7 +3341,8 @@
                     }
                 }
 
-                // 左侧音名已移除：打印版 PDF 本就不含音名，屏幕预览也不再绘制音名与八度点。
+                // 左侧音名已移除：长谱在高 DPI 下格子等比缩小，音名字体会缩到无法辨认，
+                // 且打印版 PDF 本就不含音名。这里不再绘制音名与八度点。
                 ctx.textAlign = 'left';
                 ctx.textBaseline = 'alphabetic';
 
@@ -3357,7 +3368,7 @@
                 updatePlayPos(0, false);
                 syncOverlaySize(cssWidth, cssHeight);
 
-                const dprNote = effDpr === 1 ? t('dprNote') : '';
+                const dprNote = dpr === 1 ? t('dprNote') : '';
                 previewMeta.textContent = t('previewMeta', { m: state.totalMeasures, ts: state.timeSig, w: Math.floor(cssWidth), d: dprNote });
                 updateStatus(t('tapeGenerated'));
             }
