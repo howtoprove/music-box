@@ -3188,7 +3188,7 @@
                 const topMargin = 34;
                 const bottomMargin = 10;
                 const leftMargin = 40;
-                const BASE_ROW_HEIGHT = 20;
+                const rowHeight = 20;
 
                 const totalHalfBeats = state.totalHalfBeats;
                 const totalPitchRows = pitchList.length;
@@ -3199,13 +3199,11 @@
                 // 上限必须锁在 32767 以内；长谱优先降 dpr 保住大格子与清晰文字，再不够才等比压缩。
                 const MAX_CANVAS_SIDE = 32760;   // 32767 内留少量余量
                 const SAFE_CANVAS_SIDE = 16384;
-                // 1:1 打印比例：水平一格(半拍)=4mm，竖直一格(音高间隔)=57.5/29mm（29 格共 57.5mm）
-                // 基准行高 20px 对应 57.5/29mm，则半拍宽 = 20 * 4 / (57.5/29) ≈ 40px，格子恒为 2:1。
-                // 长谱放不下时按同一比例等比缩小宽和高，保证每个小格子始终是 2:1。
-                const DESIRED_HALF_BEAT_WIDTH = Math.round(BASE_ROW_HEIGHT * 4 / (57.5 / 29));
+                // 屏幕预览保持紧凑刻度（半拍 18px、音高行高 20px），避免预览像超大画布。
+                // 1:1 PDF 用独立的 4mm/半拍 × 57.5/29mm 排版，不受这里的屏幕预览尺寸影响。
+                const DESIRED_HALF_BEAT_WIDTH = 18;
                 const MIN_HALF_BEAT_WIDTH = 7;
-                let rowHeight = BASE_ROW_HEIGHT;
-                let cssHeight = topMargin + lastLineRow * rowHeight + bottomMargin;
+                const cssHeight = topMargin + lastLineRow * rowHeight + bottomMargin;
 
                 function tryCanvasSize(w, h) {
                     const iw = Math.floor(w), ih = Math.floor(h);
@@ -3215,11 +3213,6 @@
                     } catch (e) { return false; }
                     return tapeCanvas.width === iw && tapeCanvas.height === ih;
                 }
-                // 宽高锁定 2:1：宽度一旦被压缩，高度同比跟随，比例永不失真
-                function syncCellRatio() {
-                    rowHeight = BASE_ROW_HEIGHT * halfBeatWidth / DESIRED_HALF_BEAT_WIDTH;
-                    cssHeight = topMargin + lastLineRow * rowHeight + bottomMargin;
-                }
 
                 let dpr = window.devicePixelRatio || 1;
                 if (dpr > 2) dpr = 2;
@@ -3228,26 +3221,22 @@
                 let cssWidth = leftMargin + totalHalfBeats * halfBeatWidth + 20;
 
                 // 画布宽硬上限 32760（浏览器 32767 限制内留余量）。
-                // 清晰度优先：保留高 DPI 画布（不降到 1x），画布上限通过等比缩小格子来适配。
-                // 左侧音名已移除，无需为文字保留大格子；比例始终由 syncCellRatio() 锁定 2:1。
                 const maxCss = Math.floor(MAX_CANVAS_SIDE / dpr);
                 if (cssWidth > maxCss) {
                     halfBeatWidth = Math.max(MIN_HALF_BEAT_WIDTH, Math.floor((maxCss - leftMargin - 20) / totalHalfBeats));
                     cssWidth = leftMargin + totalHalfBeats * halfBeatWidth + 20;
                 }
-                syncCellRatio();
                 let allocated = tryCanvasSize(cssWidth * dpr, cssHeight * dpr);
                 if (!allocated) {
                     // 浏览器仍拒绝：退回 16384 安全上限
                     dpr = 1;
                     halfBeatWidth = Math.max(MIN_HALF_BEAT_WIDTH, Math.floor((SAFE_CANVAS_SIDE - leftMargin - 20) / totalHalfBeats));
                     cssWidth = leftMargin + totalHalfBeats * halfBeatWidth + 20;
-                    syncCellRatio();
                     tryCanvasSize(cssWidth, cssHeight);
                 }
 
                 // 孔按格子较短边等比缩放，长谱行高被压缩时不至于撑满整行
-                const holeRadius = Math.max(1.8, Math.min(4, Math.min(halfBeatWidth, rowHeight) * 0.24));
+                const holeRadius = Math.max(2.5, Math.min(4, halfBeatWidth * 0.24));
 
                 tapeCanvas.style.width = cssWidth + 'px';
                 tapeCanvas.style.height = cssHeight + 'px';
